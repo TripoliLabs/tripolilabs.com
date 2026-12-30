@@ -19,6 +19,9 @@ pnpm build      # writes dist/, plain static files
 pnpm check      # type check
 ```
 
+Every push to `main` goes live on [tripolilabs.com](https://tripolilabs.com)
+about a minute later. Other branches get their own preview address.
+
 ## Where things are
 
 | Path | What it is |
