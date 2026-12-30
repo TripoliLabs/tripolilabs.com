@@ -74,15 +74,18 @@ public repository; the label `good first issue` puts one at the top.
 The site writes as a GitHub App. `node scripts/connect-github.mjs` sets it up, once.
 `pnpm build && node scripts/test-forms.mjs` tests all of it against a stand-in for GitHub.
 
-## Alerts by email
+## The forms of Eye in orbit
 
 People sign up for [Eye in orbit](https://eye.tripolilabs.com)'s alerts on that site, and
 `functions/api/alerts.ts` here does the work, because that site is only files. It emails a
 link, and the address joins the list once its owner presses the button behind it.
 [Resend](https://resend.com) keeps the list and sends the alerts; nothing is stored here.
 
-It needs the secret `RESEND_API_KEY` (full access) in Cloudflare. Without it, signing up
-says it isn't working. `node scripts/test-alerts.mjs` tests it against a stand-in for Resend.
+`functions/api/help.ts` answers the other form there: an offer to help pay for a sharper
+picture goes to hello@tripolilabs.com, and pressing Reply writes to the person.
+
+It needs the secret `RESEND_API_KEY` (full access) in Cloudflare. Without it, both
+forms say it isn't working. `node scripts/test-alerts.mjs` tests it against a stand-in for Resend.
 
 ## Licence
 
