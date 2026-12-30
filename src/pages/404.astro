@@ -1,0 +1,27 @@
+---
+import '@fontsource-variable/readex-pro/wght.css';
+import '../styles/site.css';
+---
+<!doctype html>
+<html lang="en" class="lost">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found · TripoliLabs</title>
+  </head>
+  <body>
+    <main>
+      <h1>There is nothing here.</h1>
+      <p>This address has no page. <a href="/">Go to the start</a></p>
+      <p lang="ar" dir="rtl">لا توجد صفحة على هذا العنوان. <a href="/ar/">إلى البداية</a></p>
+    </main>
+  </body>
+</html>
+<style is:global>
+  .lost, .lost body { background: #f08a2c; color: #0c2231; }
+  .lost main { min-height: 100svh; display: grid; align-content: center; justify-items: start; gap: 1.25rem; padding: 2rem var(--gutter); }
+  .lost h1 { max-width: 8em; margin: 0 0 1rem; }
+  .lost p { margin: 0; }
+  .lost a { color: inherit; font-weight: 600; }
+</style>
