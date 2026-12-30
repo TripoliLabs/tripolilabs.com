@@ -1,0 +1,75 @@
+const en = {
+  lang: 'en',
+  dir: 'ltr',
+  title: 'TripoliLabs: open source, made in Tripoli, Lebanon',
+  description:
+    'TripoliLabs is a volunteer community in Tripoli, Lebanon. We build the technology our city is missing, and publish all of it.',
+  skip: 'Skip to content',
+  other: { label: 'عربي', lang: 'ar', name: 'التبديل إلى العربية' },
+  nav: { label: 'Main', projects: 'Projects', about: 'About', join: 'Join' },
+  motion: { off: 'Stop motion', on: 'Play motion' },
+  hero: {
+    title: 'Open source, made in Tripoli.',
+    body: 'TripoliLabs is a volunteer community in Tripoli, Lebanon. We build the technology our city is missing, and publish all of it.',
+    action: 'See what we’re building',
+  },
+  city: {
+    title: 'This is our city.',
+    body: 'One dot for every building in and around Tripoli, 29,603 of them. The orange one marks the old city. It’s where our map starts.',
+  },
+  blind: {
+    title: 'It runs without numbers.',
+    body: 'Almost no public station measures the air we breathe. No one keeps a public record of when the power cuts or the water comes.',
+  },
+  grid: {
+    title: 'So we started measuring.',
+    body: 'Our first project puts small solar-powered sensors around the city and publishes every number they read.',
+    note: 'Sensor positions here are an illustration.',
+  },
+  atrigrid: {
+    title: 'Atrigrid',
+    lede: 'An open sensing grid for Tripoli. The boxes need no socket and no Wi‑Fi, so they keep working when the power cuts.',
+    facts: [
+      ['What it measures', 'Fine dust, temperature and humidity. Water and power are planned on the same grid.'],
+      ['Where it stands', 'The gateway is ready and the first three sensors are being installed.'],
+      ['What’s open', 'The hardware designs, the firmware, the server and the data, under AGPL‑3.0.'],
+    ],
+    visit: 'Visit atrigrid.com',
+    code: 'Read the code',
+    alt: 'The Atrigrid sensor box taken apart: a solar panel on its frame, the circuit board, the housing and the vented base',
+  },
+  sea: {
+    title: 'The next project is open water.',
+    body: 'Atrigrid is the first. More will follow, all of them open source, and none of them has to be about sensors. If you know what Tripoli needs, start it with us.',
+    action: 'Propose a project',
+  },
+  about: {
+    mission: 'Our mission is to give Tripoli technology it can inspect, repair and keep.',
+    who: 'We are volunteers from Tripoli who write software and build hardware for the city we live in. TripoliLabs is where that work happens, and it’s open to anyone who wants to help.',
+    rules: [
+      ['Everything is published', 'Code, designs and data come out under open licences, so anyone can check our work or build on it.'],
+      ['Built for how Tripoli works', 'We plan for power cuts and slow connections, and we write in Arabic and English.'],
+      ['Done in public', 'Plans, bugs and decisions are on GitHub, where you can read them and disagree with them.'],
+    ],
+  },
+  join: {
+    title: 'Come build it with us.',
+    body: 'You don’t have to write code. We also need people who can solder, translate, design, or lend us a rooftop.',
+    ways: [
+      ['Pick an open task', 'https://github.com/TripoliLabs/atrigrid/issues'],
+      ['Ask a question or offer a rooftop', 'https://github.com/TripoliLabs/atrigrid/issues/new/choose'],
+      ['Propose a project', 'https://github.com/TripoliLabs/tripolilabs.com/issues/new?template=project.yml'],
+    ],
+    github: 'TripoliLabs on GitHub',
+  },
+  footer: {
+    place: 'Tripoli, Lebanon',
+    source: 'This site is open source too',
+    credit: 'Map data',
+    creditRest: 'contributors (ODbL), GlobalBuildingAtlas (CC BY‑NC), and UN OCHA for the city’s outline.',
+  },
+  places: { mina: 'El Mina', tabbaneh: 'Bab al‑Tabbaneh', qobbeh: 'Qobbeh', samra: 'Abou Samra', beddaoui: 'Beddaoui', old: 'Old city' },
+  isles: { palm: 'Palm Island', sanani: 'Sanani', ramkine: 'Ramkine', bellane: 'Bellane' },
+};
+export type Copy = typeof en;
+export default en;

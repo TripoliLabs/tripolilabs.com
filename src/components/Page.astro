@@ -1,0 +1,185 @@
+---
+import '@fontsource-variable/readex-pro/wght.css';
+import '../styles/site.css';
+import logo from '../assets/logo.svg?raw';
+import type { Copy } from '../i18n/en';
+
+interface Props {
+  t: Copy;
+}
+const { t } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const url = (path: string) => `${base}/${path}`;
+const full = (path: string) => new URL(url(path), Astro.site).href;
+const home = url(t.lang === 'ar' ? 'ar/' : '');
+const other = url(t.other.lang === 'ar' ? 'ar/' : '');
+const ORG = 'https://github.com/TripoliLabs';
+const PROPOSE = t.join.ways[2][1];
+
+// metres from the clock tower: x east, y north
+const places = [
+  [t.places.mina, -2350, 1680, 'names'],
+  [t.places.old, 471, -240, 'names', 330],
+  [t.places.tabbaneh, 1136, 805, 'names', 220, 'roomy'],
+  [t.places.qobbeh, 1735, -156, 'names'],
+  [t.places.samra, 350, -1571, 'names'],
+  [t.places.beddaoui, 2700, 1673, 'names', 220, 'roomy'],
+  [t.isles.palm, -5650, 6317, 'isles'],
+  [t.isles.sanani, -5440, 5459, 'isles'],
+  [t.isles.ramkine, -6920, 6741, 'isles'],
+  [t.isles.bellane, -3400, 2875, 'isles'],
+] as [string, number, number, string, number?, string?][];
+---
+
+<!doctype html>
+<html lang={t.lang} dir={t.dir}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t.title}</title>
+    <meta name="description" content={t.description} />
+    <meta name="theme-color" content="#f08a2c" />
+    <link rel="canonical" href={full(t.lang === 'ar' ? 'ar/' : '')} />
+    <link rel="alternate" hreflang="en" href={full('')} />
+    <link rel="alternate" hreflang="ar" href={full('ar/')} />
+    <link rel="alternate" hreflang="x-default" href={full('')} />
+    <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
+    <link rel="icon" href={url('favicon.ico')} sizes="32x32" />
+    <link rel="apple-touch-icon" href={url('apple-touch-icon.png')} />
+    <link rel="preload" href={url('city.bin')} as="fetch" crossorigin />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TripoliLabs" />
+    <meta property="og:title" content={t.title} />
+    <meta property="og:description" content={t.description} />
+    <meta property="og:url" content={full(t.lang === 'ar' ? 'ar/' : '')} />
+    <meta property="og:image" content={full('og.png')} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>(() => {
+      const c = document.documentElement.classList;
+      let motion = null;
+      try { motion = localStorage.getItem('motion'); } catch {}
+      if (!motion) motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'on';
+      c.add('js', motion === 'off' ? 'still' : 'moving');
+    })();</script>
+  </head>
+  <body>
+    <a class="skip" href="#main">{t.skip}</a>
+    <canvas id="city" data-src={url('city.bin')} aria-hidden="true"></canvas>
+    <div class="names" aria-hidden="true">
+      {places.map(([name, x, y, kind, high = kind === 'names' ? 220 : 0, size]) => <span class={size} data-high={high} data-at={`${x},${y}`} data-kind={kind}>{name}</span>)}
+    </div>
+
+    <header>
+      <a class="logo" href={home} aria-label="TripoliLabs"><Fragment set:html={logo} /></a>
+      <nav aria-label={t.nav.label}>
+        <a class="wide" href="#projects">{t.nav.projects}</a>
+        <a class="wide" href="#about">{t.nav.about}</a>
+        <a class="wide" href="#join">{t.nav.join}</a>
+        <a href={other} lang={t.other.lang} hreflang={t.other.lang} aria-label={t.other.name}>{t.other.label}</a>
+        <button id="motion" type="button">
+          {(['off', 'on'] as const).map((state) => (
+            <span class={state}>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d={state === 'off' ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M5 2.5v15L17.5 10z'} /></svg>
+              <span class="label">{t.motion[state]}</span>
+            </span>
+          ))}
+        </button>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="scene hero" data-scene="hero">
+        <div class="text">
+          <h1>{t.hero.title}</h1>
+          <p>{t.hero.body}</p>
+          <p class="actions"><a class="button" href="#projects">{t.hero.action}</a></p>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="city">
+        <div class="text">
+          <h2>{t.city.title}</h2>
+          <p>{t.city.body}</p>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="blind">
+        <div class="text">
+          <h2>{t.blind.title}</h2>
+          <p>{t.blind.body}</p>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="grid">
+        <div class="text">
+          <h2>{t.grid.title}</h2>
+          <p>{t.grid.body}</p>
+          <p class="note">{t.grid.note}</p>
+        </div>
+      </section>
+
+      <section class="project" id="projects" data-cover>
+        <h2>{t.atrigrid.title}</h2>
+        <div class="box">
+          <img src={url('node/11.webp')} alt={t.atrigrid.alt} width="1100" height="1100" loading="lazy" />
+          <canvas id="box" width="1100" height="1100" data-src={url('node/00.webp')} data-frames="20" aria-hidden="true"></canvas>
+        </div>
+        <div class="details">
+          <p class="lede">{t.atrigrid.lede}</p>
+          <dl>
+            {t.atrigrid.facts.map(([name, text]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}
+          </dl>
+          <p class="actions">
+            <a class="button" href="https://atrigrid.com">{t.atrigrid.visit}</a>
+            <a class="link" href={`${ORG}/atrigrid`}>{t.atrigrid.code}</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="scene" data-scene="sea">
+        <div class="text">
+          <h2>{t.sea.title}</h2>
+          <p>{t.sea.body}</p>
+          <p class="actions"><a class="button" href={PROPOSE}>{t.sea.action}</a></p>
+        </div>
+      </section>
+
+      <section class="about" id="about" data-cover>
+        <h2>{t.about.mission}</h2>
+        <p class="who">{t.about.who}</p>
+        <dl>
+          {t.about.rules.map(([name, text]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}
+        </dl>
+      </section>
+
+      <div class="gap" data-scene="above"></div>
+      <div class="gap" data-scene="mark"></div>
+
+      <section class="scene join" id="join" data-scene="join">
+        <div class="text">
+          <h2>{t.join.title}</h2>
+          <p>{t.join.body}</p>
+          <ul>
+            {t.join.ways.map(([name, href]) => <li><a class="link" href={href}>{name}</a></li>)}
+          </ul>
+        </div>
+        <footer>
+          <p>
+            <a class="link" href={ORG}>{t.join.github}</a>
+            <a class="link" href={`${ORG}/tripolilabs.com`}>{t.footer.source}</a>
+          </p>
+          <p class="credit">
+            {t.footer.credit} © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>{' '}
+            {t.footer.creditRest}
+          </p>
+        </footer>
+      </section>
+    </main>
+
+    <script>
+      import '../scripts/main';
+    </script>
+  </body>
+</html>

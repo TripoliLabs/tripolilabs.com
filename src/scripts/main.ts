@@ -1,0 +1,289 @@
+import { City } from './city';
+import { scenes, type Scene } from './scenes';
+
+const root = document.documentElement;
+const canvas = document.querySelector<HTMLCanvasElement>('#city')!;
+const marks = [...document.querySelectorAll<HTMLElement>('[data-scene]')];
+const covers = [...document.querySelectorAll<HTMLElement>('[data-cover]')];
+const names = [...document.querySelectorAll<HTMLElement>('[data-at]')].map((el) => ({
+  el,
+  at: el.dataset.at!.split(',').map(Number) as [number, number],
+  kind: el.dataset.kind as 'names' | 'isles',
+  high: Number(el.dataset.high),
+}));
+
+const ease = (t: number) => t * t * (3 - 2 * t);
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+
+/** The moving version, or the still one: the visitor's choice, or else what their device asks for. */
+const calm = root.classList.contains('still');
+document.querySelector('#motion')?.addEventListener('click', () => {
+  try {
+    localStorage.setItem('motion', calm ? 'on' : 'off');
+  } catch {
+    // without storage the choice cannot be kept, so the page follows the device
+  }
+  location.reload();
+});
+
+const rtl = root.dir === 'rtl';
+const isTall = () => innerWidth / innerHeight < 0.9;
+type Edge = [number, number, number];
+
+/**
+ * The scenes for a screen of this size. Upright, the picture gets what the words
+ * leave free, so a long text on a short phone never covers the city.
+ */
+function plan(width: number, height: number, foot: number) {
+  const tall = isTall();
+  const set = scenes(tall, rtl, width / height);
+  const side: Edge = rtl ? [1, 0, 0.04] : [-1, 0, 0.04];
+  const stops = marks.map((el) => {
+    const scene = set[el.dataset.scene!];
+    let clear = side;
+    const text = el.querySelector<HTMLElement>('.text');
+    if (tall && scene.clear && text) {
+      const free = Math.max(0.3, 1 - (text.offsetHeight + foot) / height - 0.04);
+      scene.fy = free * 0.54;
+      scene.fh = free;
+      // the fade starts a little above the words and ends where they begin
+      clear = [0, -1, 1 - 2 * free + 0.16];
+    }
+    if (tall && el.id === 'join' && text) {
+      const free = text.offsetTop / height;
+      scene.fy = free * 0.54;
+      scene.fh = free * 0.8;
+    }
+    return { el, scene, clear };
+  });
+  return stops;
+}
+
+/** Puts the place names on the picture that was drawn last. */
+function label(city: City, tags: typeof names, s: Scene, clear: Edge, width: number, height: number) {
+  for (const { el, at, kind, high } of tags) {
+    let show = clamp(s[kind] * 3 - 2);
+    if (show) {
+      const [x, y] = city.project(at[0], at[1], high);
+      // no name may stand among the words
+      if (clear[0] * (x * 2 - 1) + clear[1] * (1 - y * 2) + clear[2] > -0.06) show = 0;
+      el.style.transform = `translate(${x * width}px, ${y * height}px) translate(${kind === 'names' ? '-50%, -100%' : '0, -50%'})`;
+    }
+    el.style.opacity = String(show);
+  }
+}
+
+async function load() {
+  const file = await fetch(canvas.dataset.src!).then((r) => {
+    if (!r.ok) throw new Error(`city.bin: ${r.status}`);
+    return r.arrayBuffer();
+  });
+  return new City(canvas, file, !calm && matchMedia('(pointer: coarse)').matches);
+}
+
+/** The still version: every scene is drawn once, as a picture in its own section. */
+async function still() {
+  const city = await load();
+  city.opening = 1;
+  root.classList.add('has-city');
+  const pictures = marks.filter((el) => el.offsetHeight > 0).map((el) => {
+    const picture = document.createElement('canvas');
+    picture.className = 'picture';
+    picture.setAttribute('aria-hidden', 'true');
+    const box = document.querySelector('.names')!.cloneNode(true) as HTMLElement;
+    el.prepend(picture, box);
+    const tags = names.map((n, i) => ({ ...n, el: box.children[i] as HTMLElement }));
+    return { el, picture, tags };
+  });
+
+  let size = '';
+  function draw() {
+    // a phone's address bar only changes the height, and only a little
+    const now = `${innerWidth} ${Math.round(innerHeight / 160)}`;
+    if (now === size) return;
+    size = now;
+    const ratio = Math.min(devicePixelRatio, 2);
+    for (const { el, picture, tags } of pictures) {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      const foot = parseFloat(getComputedStyle(el).paddingBottom);
+      const stop = plan(width, height, foot).find((s) => s.el === el)!;
+      canvas.style.cssText = `width:${width}px;height:${height}px`;
+      city.resize(ratio);
+      city.draw(stop.scene, stop.clear);
+      picture.width = canvas.width;
+      picture.height = canvas.height;
+      picture.getContext('2d')!.drawImage(canvas, 0, 0);
+      label(city, tags, stop.scene, stop.clear, width, height);
+    }
+  }
+  await document.fonts.ready;
+  draw();
+  let wait = 0;
+  addEventListener('resize', () => {
+    clearTimeout(wait);
+    wait = window.setTimeout(draw, 150);
+  });
+}
+
+/** The moving version: one city behind the page, and scrolling moves the camera. */
+async function moving() {
+  const city = await load();
+  const light = matchMedia('(pointer: coarse)').matches;
+  root.classList.add('has-city');
+
+  let stops: { at: number; scene: Scene; clear: Edge }[] = [];
+  let height = 0;
+  let width = 0;
+  let ratio = Math.min(devicePixelRatio, light ? 2 : 1.75);
+  let where = -1; // the scroll position shown, which trails the real one
+  let frame = 0;
+  let last = 0;
+  let slow = 0;
+  let pointer: [number, number] | null = null;
+  let glow = 0;
+  let opened = 0;
+
+  function measure() {
+    // a phone's address bar changes the height while scrolling; the canvas keeps its own
+    height = canvas.clientHeight;
+    width = canvas.clientWidth;
+    stops = plan(width, height, height * 0.06).map(({ el, scene, clear }) => {
+      const r = el.getBoundingClientRect();
+      // the last scene settles as its section arrives, and then scrolls away with it
+      const middle = el.id === 'join' ? 0 : r.height / 2 - height / 2;
+      return { at: r.top + scrollY + middle, scene, clear };
+    });
+    stops[0].at = 0;
+    city.resize(ratio);
+    wake();
+  }
+
+  function sceneAt(y: number): { scene: Scene; clear: Edge } {
+    let i = stops.findIndex((s) => s.at > y);
+    if (i === 0) return stops[0];
+    if (i < 0) {
+      const end = stops[stops.length - 1];
+      return { ...end, scene: { ...end.scene, fy: end.scene.fy - (y - end.at) / height } };
+    }
+    const a = stops[i - 1];
+    const b = stops[i];
+    // each scene holds for a moment before it gives way to the next
+    let t = clamp(((y - a.at) / (b.at - a.at) - 0.14) / 0.72);
+    t = ease(t);
+    const out = { ...a.scene };
+    for (const k of Object.keys(out) as (keyof Scene)[]) out[k] += (b.scene[k] - out[k]) * t;
+    // sizes are blended by ratio, so that zooming keeps an even pace
+    for (const k of ['w', 'h'] as const) out[k] = a.scene[k] * (b.scene[k] / a.scene[k]) ** t;
+    // the empty side belongs to whichever scene has words
+    const from = a.scene.clear ? a : b;
+    const to = b.scene.clear ? b : a;
+    return { scene: out, clear: from.clear.map((v, n) => v + (to.clear[n] - v) * t) as Edge };
+  }
+
+  const hidden = () =>
+    covers.some((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top <= 0 && r.bottom >= height;
+    });
+
+  function tick(now: number) {
+    frame = 0;
+    const dt = Math.min(250, now - last || 16);
+    // slow machines get fewer pixels, not a slower page
+    if (last && now - last > 30 && now - last < 400) slow++;
+    else slow = Math.max(0, slow - 1);
+    if (slow > 14 && ratio > 0.8) {
+      ratio *= 0.8;
+      slow = 0;
+      city.resize(ratio);
+    }
+    last = now;
+
+    const goal = scrollY;
+    if (where < 0) where = goal;
+    where += (goal - where) * (1 - Math.exp(-dt / 90));
+    if (Math.abs(goal - where) < 0.3) where = goal;
+    opened = Math.min(1, opened + Math.min(dt, 64) / 1300);
+    city.opening = 1 - (1 - opened) ** 4;
+
+    const { scene: s, clear } = sceneAt(where);
+    const reach = pointer && s.fold < 0.05 && s.disc < 0.05 ? 1 : 0;
+    glow += (reach - glow) * (1 - Math.exp(-dt / 160));
+    if (glow < 0.01 && !reach) glow = 0;
+
+    if (!hidden()) {
+      if (pointer) {
+        const p = city.pick(...pointer);
+        if (p) {
+          const k = glow < 0.05 ? 1 : 1 - Math.exp(-dt / 70);
+          city.touch[0] += (p[0] - city.touch[0]) * k;
+          city.touch[1] += (p[1] - city.touch[1]) * k;
+        }
+      }
+      city.touch[2] = glow;
+      city.draw(s, clear);
+      label(city, names, s, clear, width, height);
+    }
+    const busy = where !== goal || opened < 1 || Math.abs(reach - glow) > 0.01;
+    if (busy) wake();
+    else last = 0;
+  }
+
+  function wake() {
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+
+  addEventListener('scroll', wake, { passive: true });
+  addEventListener('pointermove', (e) => {
+    pointer = [e.clientX / width, e.clientY / height];
+    wake();
+  }, { passive: true });
+  const leave = () => {
+    pointer = null;
+    wake();
+  };
+  root.addEventListener('pointerleave', leave);
+  addEventListener('pointerup', (e) => e.pointerType !== 'mouse' && leave());
+  addEventListener('pointercancel', leave);
+  new ResizeObserver(measure).observe(canvas);
+  new ResizeObserver(measure).observe(document.body);
+  canvas.addEventListener('webglcontextlost', () => root.classList.remove('has-city'));
+  measure();
+}
+
+(calm ? still() : moving()).catch((e) => {
+  // without WebGL the page is still complete: the CSS has a flat version of each scene
+  console.warn('The city could not be drawn.', e);
+  root.classList.add('no-city');
+});
+
+/** The sensor box comes apart as it scrolls through the screen. */
+const box = document.querySelector<HTMLCanvasElement>('#box');
+if (box && !calm) {
+  const total = Number(box.dataset.frames);
+  const ctx = box.getContext('2d')!;
+  const frames: HTMLImageElement[] = [];
+  let shown = -1;
+  const show = () => {
+    const r = box.getBoundingClientRect();
+    const t = clamp((innerHeight * 0.75 - r.top) / (innerHeight * 0.75 + r.height * 0.1));
+    const i = Math.round(ease(t) * (total - 1));
+    const img = frames[i];
+    if (i === shown || !img?.complete || !img.naturalWidth) return;
+    shown = i;
+    ctx.clearRect(0, 0, box.width, box.height);
+    ctx.drawImage(img, 0, 0, box.width, box.height);
+    box.classList.add('is-drawn');
+  };
+  new IntersectionObserver((seen, io) => {
+    if (!seen.some((e) => e.isIntersecting)) return;
+    io.disconnect();
+    for (let i = 0; i < total; i++) {
+      frames[i] = new Image();
+      frames[i].onload = show;
+      frames[i].src = box.dataset.src!.replace('00', String(i).padStart(2, '0'));
+    }
+    addEventListener('scroll', show, { passive: true });
+  }, { rootMargin: '100% 0px' }).observe(box);
+}

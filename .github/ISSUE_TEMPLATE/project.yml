@@ -1,0 +1,22 @@
+name: Propose a project / اقترح مشروعاً
+description: Something Tripoli needs that TripoliLabs could build in the open
+title: "Project: "
+labels: ["project proposal"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What does Tripoli need? / ما الذي تحتاج إليه طرابلس؟
+      description: Describe the problem first, and who has it. Arabic or English, both are fine.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What could we build? / ماذا يمكن أن نبني؟
+      description: A rough idea is enough.
+  - type: textarea
+    id: you
+    attributes:
+      label: How would you like to help? / كيف تحب أن تساعد؟
+      description: Code, design, hardware, translation, knowing the right people. "I can't" is a fine answer too.
