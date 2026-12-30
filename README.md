@@ -30,7 +30,7 @@ pnpm check      # type check
 | `src/scripts/city.ts` | Draws the city in plain WebGL 2, with no library. |
 | `src/scripts/main.ts` | Scrolling, the pointer, and the sensor box that comes apart. |
 | `public/city.bin` | The buildings and the shape of the mark, written by `scripts/build_city.py`. |
-| `public/node/` | 20 renders of the sensor box in two sizes, from the [Atrigrid](https://github.com/TripoliLabs/atrigrid) dashboard. |
+| `public/node/` | 40 renders of the sensor box in two sizes, from the [Atrigrid](https://github.com/TripoliLabs/atrigrid) dashboard. |
 | `scripts/shots.mjs` | Takes pictures of both versions at every screen size: run `pnpm build && pnpm preview`, then `pnpm shots still`, `moving` or `rest`. `pnpm shots read` measures the contrast behind every line of text. |
 
 When the box changes in Atrigrid, run `python3 scripts/import_node.py` to copy the

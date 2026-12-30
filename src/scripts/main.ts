@@ -59,8 +59,11 @@ function plan(width: number, height: number, foot: number) {
   return stops;
 }
 
-/** The boxes around every piece of text that can have the city behind it, in page pixels. */
-function boxes(): DOMRect[] {
+/** A box around words: where it sits inside its holder, which may stick to the screen or fade. */
+interface Words { box: DOMRect; holder: HTMLElement }
+
+/** The boxes around every piece of text that can have the city behind it. */
+function boxes(): Words[] {
   const range = document.createRange();
   return [...document.querySelectorAll('header .logo, header nav > *, .scene :is(h1, h2, p, li)')]
     .filter((el) => !el.closest('.names'))
@@ -68,21 +71,33 @@ function boxes(): DOMRect[] {
       // the range hugs the letters; a button also has a background
       range.selectNodeContents(el);
       const r = el.matches('.actions, .logo') ? el.firstElementChild!.getBoundingClientRect() : range.getBoundingClientRect();
-      return new DOMRect(r.x, r.y + scrollY, r.width, r.height);
+      const holder = el.closest<HTMLElement>('.text, header, .scene')!;
+      const h = holder.getBoundingClientRect();
+      return { holder, box: new DOMRect(r.x - h.x, r.y - h.y, r.width, r.height) };
     })
-    .filter((r) => r.width > 0);
+    .filter(({ box }) => box.width > 0);
 }
 
-/** The boxes that are on a screen whose top is at `top` on the page, as the city wants them. */
-const inView = (all: DOMRect[], top: number, height: number) =>
-  all
-    .filter((r) => r.bottom > top - 40 && r.y < top + height + 40)
-    .map((r) => [r.x + r.width / 2, r.y - top + r.height / 2, r.width / 2, r.height / 2]);
+/** The boxes that show on a picture whose top is `top` pixels down the window, as the city wants them. */
+function inView(all: Words[], top: number, height: number) {
+  const at = new Map<HTMLElement, DOMRect | null>();
+  for (const { holder } of all) {
+    if (!at.has(holder)) at.set(holder, holder.style.opacity === '0' ? null : holder.getBoundingClientRect());
+  }
+  return all.flatMap(({ holder, box }) => {
+    const h = at.get(holder);
+    if (!h) return [];
+    const y = h.y - top + box.y;
+    if (y + box.height < -40 || y > height + 40) return [];
+    return [[h.x + box.x + box.width / 2, y + box.height / 2, box.width / 2, box.height / 2]];
+  });
+}
 
 /** Puts the place names on the picture that was drawn last. */
 function label(city: City, tags: typeof names, s: Scene, clear: Edge, width: number, height: number) {
   for (const { el, at, kind, high } of tags) {
-    let show = clamp(s[kind] * 3 - 2);
+    // the names wait until the orange disc has become the old city's dot
+    let show = clamp(s[kind] * 3 - 2) * clamp(1.5 - s.disc * 30);
     if (show) {
       const [x, y] = city.project(at[0], at[1], high);
       // no name may stand among the words
@@ -140,7 +155,7 @@ async function still() {
       const foot = parseFloat(getComputedStyle(el).paddingBottom);
       const stop = plan(width, height, foot).find((s) => s.el === el)!;
       canvas.style.cssText = `width:${width}px;height:${height}px`;
-      city.words = inView(all, el.getBoundingClientRect().top + scrollY, height);
+      city.words = inView(all, el.getBoundingClientRect().top, height);
       city.resize(sharp(width, height));
       city.draw(stop.scene, stop.clear);
       picture.width = canvas.width;
@@ -163,12 +178,16 @@ async function moving() {
   const city = await load();
   root.classList.add('has-city');
 
+  // as tall as the screen with a phone's address bar showing
+  const small = document.body.appendChild(document.createElement('div'));
+  small.style.cssText = 'position:fixed;top:0;width:0;height:100svh;visibility:hidden';
+
   let stops: { at: number; scene: Scene; clear: Edge }[] = [];
   let height = 0;
   let width = 0;
   /** Drawing pixels per CSS pixel while things move. At rest the city is always drawn sharp. */
   let pace = Math.min(devicePixelRatio, 2.5);
-  let all: DOMRect[] = [];
+  let all: Words[] = [];
   let rest = 0;
   let touched = 0;
   let where = -1; // the scroll position shown, which trails the real one
@@ -183,10 +202,13 @@ async function moving() {
     // a phone's address bar changes the height while scrolling; the canvas keeps its own
     height = canvas.clientHeight;
     width = canvas.clientWidth;
-    stops = plan(width, height, height * 0.06).map(({ el, scene, clear }) => {
+    // the words stand above the address bar, which hides the foot of the canvas
+    const bar = Math.max(0, height - small.clientHeight);
+    stops = plan(width, height, height * 0.06 + bar).map(({ el, scene, clear }) => {
       const r = el.getBoundingClientRect();
-      // the last scene settles as its section arrives, and then scrolls away with it
-      const middle = el.id === 'join' ? 0 : r.height / 2 - height / 2;
+      // the last scene settles as its section arrives, and then scrolls away with it;
+      // the city seen from above starts to fold while the section before it is still leaving
+      const middle = el.id === 'join' ? 0 : r.height / 2 - height * (el.dataset.scene === 'above' ? 0.95 : 0.5);
       return { at: r.top + scrollY + middle, scene, clear };
     });
     stops[0].at = 0;
@@ -194,24 +216,42 @@ async function moving() {
     wake();
   }
 
-  function sceneAt(y: number): { scene: Scene; clear: Edge } {
+  /** Upright, the words stay under the picture, and fade before they would be carried across it. */
+  const held = marks.filter((el) => !el.matches('.hero, .join')).flatMap((el) => {
+    const text = el.querySelector<HTMLElement>('.text');
+    return text ? [{ el, text }] : [];
+  });
+  function fadeWords() {
+    const tall = isTall();
+    const left = held.map(({ el }) => (tall ? clamp((el.getBoundingClientRect().bottom / innerHeight - 1.03) / 0.17) : 1));
+    held.forEach(({ text }, i) => {
+      const o = String(left[i]);
+      if (text.style.opacity !== o) text.style.opacity = o;
+    });
+  }
+
+  /** The scene at a scroll position. `real` is where the page is, which the picture trails. */
+  function sceneAt(y: number, real: number): { scene: Scene; clear: Edge } {
     let i = stops.findIndex((s) => s.at > y);
     if (i === 0) return stops[0];
-    if (i < 0) {
-      const end = stops[stops.length - 1];
-      return { ...end, scene: { ...end.scene, fy: end.scene.fy - (y - end.at) / height } };
-    }
+    // the mark leaves with the page itself, or it would slide over the words below it
+    const end = stops[stops.length - 1];
+    const gone = Math.max(0, real - end.at) / height;
+    if (i < 0) return { ...end, scene: { ...end.scene, fy: end.scene.fy - gone } };
     const a = stops[i - 1];
     const b = stops[i];
     // each scene holds for a moment before it gives way to the next
     // the last one hurries, to be out of the way before its words arrive
-    const [from, take] = i === stops.length - 1 ? [0.02, 0.45] : [0.14, 0.72];
+    // and the fold into the mark takes all the way there is
+    const [from, take] = i === stops.length - 1 ? [0.02, 0.45] : b.scene.fold > a.scene.fold ? [0, 0.88] : [0.14, 0.72];
     let t = clamp(((y - a.at) / (b.at - a.at) - from) / take);
-    t = ease(t);
+    // every dot of the fold eases by itself, so there the scroll only sets the pace
+    t = b.scene.fold > a.scene.fold ? t * 0.7 + ease(t) * 0.3 : ease(t);
     const out = { ...a.scene };
     for (const k of Object.keys(out) as (keyof Scene)[]) out[k] += (b.scene[k] - out[k]) * t;
     // sizes are blended by ratio, so that zooming keeps an even pace
     for (const k of ['w', 'h'] as const) out[k] = a.scene[k] * (b.scene[k] / a.scene[k]) ** t;
+    out.fy -= gone;
     // the empty side belongs to whichever scene has words
     const one = a.scene.clear ? a : b;
     const two = b.scene.clear ? b : a;
@@ -237,13 +277,14 @@ async function moving() {
     last = now;
 
     const goal = scrollY;
+    fadeWords();
     if (where < 0) where = goal;
     where += (goal - where) * (1 - Math.exp(-dt / 90));
     if (Math.abs(goal - where) < 0.3) where = goal;
     opened = Math.min(1, opened + Math.min(dt, 64) / 1300);
     city.opening = 1 - (1 - opened) ** 4;
 
-    const { scene: s, clear } = sceneAt(where);
+    const { scene: s, clear } = sceneAt(where, goal);
     const reach = pointer && s.fold < 0.05 && s.disc < 0.05 ? 1 : 0;
     glow += (reach - glow) * (1 - Math.exp(-dt / 160));
     if (glow < 0.01 && !reach) glow = 0;
@@ -251,7 +292,7 @@ async function moving() {
     const busy = where !== goal || opened < 1 || Math.abs(reach - glow) > 0.01 || (glow > 0 && now - touched < 400);
     const still = !busy && rest > 0;
     if (!hidden()) {
-      city.words = inView(all, scrollY, height);
+      city.words = inView(all, 0, height);
       city.resize(still ? sharp(width, height) : pace);
       if (pointer) {
         const p = city.pick(...pointer);
@@ -311,29 +352,69 @@ if (box && !calm) {
   const total = Number(box.dataset.frames);
   const ctx = box.getContext('2d')!;
   const frames: HTMLImageElement[] = [];
-  // the largest renders only where the screen can show them
-  const size = box.clientWidth * devicePixelRatio > 900 ? 'large' : 'small';
+  const ready: boolean[] = [];
+  // the largest renders only where the screen can show them and the connection can carry them
+  const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  const light = net?.saveData || /[23]g/.test(net?.effectiveType ?? '');
+  const size = !light && box.clientWidth * devicePixelRatio > 900 ? 'large' : 'small';
   box.width = box.height = size === 'large' ? 1600 : 800;
-  let shown = -1;
-  const show = () => {
-    const r = box.getBoundingClientRect();
-    const t = clamp((innerHeight * 0.75 - r.top) / (innerHeight * 0.75 + r.height * 0.1));
-    const i = Math.round(ease(t) * (total - 1));
-    const img = frames[i];
-    if (i === shown || !img?.complete || !img.naturalWidth) return;
-    shown = i;
-    ctx.clearRect(0, 0, box.width, box.height);
-    ctx.drawImage(img, 0, 0, box.width, box.height);
-    box.classList.add('is-drawn');
-  };
+  let now = -1; // how far it has come apart, 0 to 1, trailing the page like the city does
+  let wanted = -1;
+  let order = 0;
+  let painted = 0;
+  let frame = 0;
+  let last = 0;
+
+  /** Whole until most of it is on the screen, and in pieces before it leaves. */
+  const goal = () => ease(clamp((innerHeight * 0.6 - box.getBoundingClientRect().top) / (innerHeight * 0.56)));
+
+  function step(time: number) {
+    frame = 0;
+    const to = goal();
+    const dt = Math.min(100, time - last || 16);
+    last = time;
+    now = now < 0 ? to : now + (to - now) * (1 - Math.exp(-dt / 90));
+    if (Math.abs(to - now) < 0.004) now = to;
+    // the closest picture that has arrived
+    const exact = now * (total - 1);
+    let best = -1;
+    for (let i = 0; i < total; i++) if (ready[i] && (best < 0 || Math.abs(i - exact) < Math.abs(best - exact))) best = i;
+    if (best >= 0 && best !== wanted) {
+      wanted = best;
+      const mine = ++order;
+      // decoded off the main thread, so that scrolling never waits for a picture
+      frames[best].decode().then(() => {
+        if (mine < painted) return;
+        painted = mine;
+        ctx.clearRect(0, 0, box!.width, box!.height);
+        ctx.drawImage(frames[best], 0, 0, box!.width, box!.height);
+      }, () => {});
+    }
+    if (now !== to) wake();
+    else last = 0;
+  }
+  function wake() {
+    if (!frame) frame = requestAnimationFrame(step);
+  }
+
   new IntersectionObserver((seen, io) => {
     if (!seen.some((e) => e.isIntersecting)) return;
     io.disconnect();
-    for (let i = 0; i < total; i++) {
-      frames[i] = new Image();
-      frames[i].onload = show;
-      frames[i].src = `${box.dataset.src}/${size}/${String(i).padStart(2, '0')}.webp`;
-    }
-    addEventListener('scroll', show, { passive: true });
-  }, { rootMargin: '100% 0px' }).observe(box);
+    // every eighth picture first: on a slow connection it already moves, and then gets smoother
+    const queue = [8, 4, 2, 1].flatMap((n) => Array.from({ length: total }, (_, i) => i).filter((i) => i % n === 0 && (n === 8 || i % (n * 2))));
+    const next = () => {
+      const i = queue.shift();
+      if (i === undefined) return;
+      const img = (frames[i] = new Image());
+      img.onload = () => {
+        ready[i] = true;
+        wake();
+        next();
+      };
+      img.onerror = next;
+      img.src = `${box.dataset.src}/${size}/${String(i).padStart(2, '0')}.webp`;
+    };
+    for (let i = 0; i < 4; i++) next();
+    addEventListener('scroll', wake, { passive: true });
+  }, { rootMargin: '150% 0px' }).observe(box);
 }

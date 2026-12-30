@@ -306,8 +306,12 @@ main {
   position: absolute;
   inset: 0;
 }
-.box:has(.is-drawn) img {
-  opacity: 0;
+/* the moving version starts with the whole box, not with this picture of its parts */
+.moving .box {
+  aspect-ratio: 1;
+}
+.moving .box img {
+  display: none;
 }
 .details {
   padding-block-start: clamp(2rem, 6vw, 6rem);
@@ -426,8 +430,20 @@ footer .credit {
   }
   .scene:not(.hero, .join) {
     align-items: end;
-    min-height: 200vh;
-    padding-block-end: 56vh;
+    min-height: 185vh;
+    padding-block-end: 6vh;
+  }
+  /* the words rise in, stay under the picture while they are read, and then fade (main.ts) */
+  .moving .scene:not(.hero, .join) .text {
+    position: sticky;
+    inset-block-end: 6vh;
+  }
+  /* the orange disc shrinks alone before the city gets its words */
+  .moving .hero + .scene {
+    margin-block-start: 45vh;
+  }
+  .moving .text:focus-within {
+    opacity: 1 !important;
   }
   .hero {
     align-items: start;

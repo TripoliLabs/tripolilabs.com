@@ -1,5 +1,7 @@
 ---
 import '@fontsource-variable/readex-pro/wght.css';
+import latin from '@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2?url';
+import arabic from '@fontsource-variable/readex-pro/files/readex-pro-arabic-wght-normal.woff2?url';
 import '../styles/site.css';
 import logo from '../assets/logo.svg?raw';
 import type { Copy } from '../i18n/en';
@@ -46,6 +48,7 @@ const places = [
     <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
     <link rel="icon" href={url('favicon.ico')} sizes="32x32" />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png')} />
+    {[latin, ...(t.lang === 'ar' ? [arabic] : [])].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
     <link rel="preload" href={url('city.bin')} as="fetch" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TripoliLabs" />
@@ -125,15 +128,15 @@ const places = [
         <h2>{t.atrigrid.title}</h2>
         <div class="box">
           <img
-            src={url('node/large/11.webp')}
-            srcset={`${url('node/small/11.webp')} 800w, ${url('node/large/11.webp')} 1600w`}
+            src={url('node/large/22.webp')}
+            srcset={`${url('node/small/22.webp')} 800w, ${url('node/large/22.webp')} 1600w`}
             sizes="(max-aspect-ratio: 90/100) 92vw, 50vw"
             alt={t.atrigrid.alt}
             width="1600"
             height="1600"
             loading="lazy"
           />
-          <canvas id="box" width="1600" height="1600" data-src={url('node')} data-frames="20" aria-hidden="true"></canvas>
+          <canvas id="box" width="1600" height="1600" data-src={url('node')} data-frames="40" aria-hidden="true"></canvas>
         </div>
         <div class="details">
           <p class="lede">{t.atrigrid.lede}</p>

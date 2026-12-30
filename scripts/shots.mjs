@@ -136,6 +136,8 @@ if (what === 'read') {
       const words = await page.evaluate(() => {
         const range = document.createRange();
         return [...document.querySelectorAll('.logo, nav > *, h1, h2, .scene p:not(.actions), .scene li')].flatMap((el) => {
+          // words that are fading out are on their way, not there to be read
+          if (Number(getComputedStyle(el.closest('.text') ?? el).opacity) < 0.9) return [];
           range.selectNodeContents(el);
           return [...range.getClientRects()].filter((r) => r.width > 3 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)
             .map((r) => ({ text: el.textContent.trim().slice(0, 30), colour: getComputedStyle(el).color, box: [r.x, r.y, r.width, r.height] }));

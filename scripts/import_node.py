@@ -6,17 +6,20 @@
 Run it again whenever the box changes there. It reads the committed files of the
 given ref, so work in progress in that checkout is neither read nor touched. The
 renders must be a series of pictures of the box coming apart, on a transparent
-background. They are copied as they are, in both sizes.
+background. They are saved again a little smaller, which keeps the page light on slow
+connections. Needs Pillow.
 """
-import subprocess, sys
+import io, subprocess, sys
 from pathlib import Path
+
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent.parent
 REPO = sys.argv[1] if len(sys.argv) > 1 else HERE.parent / 'atrigrid'
 REF = sys.argv[2] if len(sys.argv) > 2 else 'origin/main'
 FROM = 'apps/dashboard/src/assets/node'
 SIZES = {'large': 'hi', 'small': 'lo'}
-COUNT = 20                         # data-frames in Page.astro
+COUNT = 40                         # data-frames in Page.astro
 
 
 def git(*args):
@@ -28,5 +31,7 @@ for size, folder in SIZES.items():
     out = HERE / 'public/node' / size
     out.mkdir(parents=True, exist_ok=True)
     for i in range(COUNT):
-        (out / f'{i:02d}.webp').write_bytes(git('show', f'{REF}:{names[i * len(names) // COUNT]}'))
+        # the first picture is the whole box and the last one is all its parts
+        name = names[round(i * (len(names) - 1) / (COUNT - 1))]
+        Image.open(io.BytesIO(git('show', f'{REF}:{name}'))).save(out / f'{i:02d}.webp', quality=86, alpha_quality=80, method=6)
 print(f'{COUNT} pictures from {REF} ({git("rev-parse", "--short", REF).decode().strip()})')
