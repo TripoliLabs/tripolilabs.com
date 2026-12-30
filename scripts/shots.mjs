@@ -227,11 +227,45 @@ if (what === 'rest') {
     })(),
     (async () => {
       const browser = await launch();
-      const page = await open(browser, 'og', [1200, 630], { reducedMotion: 'reduce' });
-      await page.addStyleTag({ content: 'nav, .hero .actions { display: none !important }' });
-      await page.waitForFunction(() => document.querySelector('.picture')?.width > 300);
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: `${out}/og.png` });
+      // The picture that goes with a shared link. Chats show it small, and some cut it to
+      // a square, so everything that matters is large and in the middle.
+      const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+      await page.goto(`${url}404.html`);
+      await page.evaluate(async () => {
+        // the old city's dot is orange, which only shows on white
+        const logo = (await (await fetch('/logo.svg')).text()).replace(/#f08a2c/gi, '#fff');
+        document.body.innerHTML = `<canvas width="1200" height="630"></canvas><div class="m">${logo}</div><div class="w">${logo}</div>`;
+        document.head.insertAdjacentHTML('beforeend', `<style>
+          html, body { background: #f08a2c !important; margin: 0; overflow: hidden }
+          canvas, .m, .w { position: absolute; left: 0; top: 0 }
+          .m { left: 390px; top: 24px; width: 420px; color: #0c2231; --dot: #fff }
+          .w { left: 330px; top: 462px; width: 540px; color: #0c2231 }
+          svg { display: block; width: 100% }
+        </style>`);
+        // the logo in two parts, one above the other: the mark, and the words
+        for (const [name, keep] of [['.m', (x) => x < 120], ['.w', (x) => x >= 120]]) {
+          const svg = document.querySelector(`${name} svg`);
+          [...svg.children].forEach((el) => keep(el.getBBox().x) || el.remove());
+          const b = svg.getBBox();
+          svg.setAttribute('viewBox', `${b.x - 3} ${b.y - 3} ${b.width + 6} ${b.height + 6}`);
+        }
+        // the city from above, faint, and out of the way of the mark and the name
+        const d = new Int16Array(await (await fetch('/city.bin')).arrayBuffer());
+        const n = d[0];
+        const c = document.querySelector('canvas').getContext('2d');
+        c.fillStyle = '#e07310';
+        for (let i = 0; i < n - 4; i++) {
+          const x = 600 + (d[2 + i] - 471) * 0.26;
+          const y = 300 - (d[2 + n + i] + 240) * 0.26;
+          const far = Math.hypot(x - 600, y - 315);
+          c.globalAlpha = Math.min(1, Math.max(0, (far - 300) / 130)) * 0.8;
+          if (!c.globalAlpha || x < -9 || x > 1209) continue;
+          c.beginPath();
+          c.arc(x, y, Math.max(1.5, d[2 + 4 * n + i] * 0.034), 0, 7);
+          c.fill();
+        }
+      });
+      await page.screenshot({ path: `${out}/share.png` });
       await browser.close();
     })(),
   ]);
