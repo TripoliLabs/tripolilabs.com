@@ -19,6 +19,14 @@ pnpm build      # writes dist/, plain static files
 pnpm check      # type check
 ```
 
+## Publish it
+
+The site is on Cloudflare Pages, in the project `tripolilabs`:
+
+```bash
+pnpm build && pnpm dlx wrangler pages deploy dist --project-name tripolilabs --branch main
+```
+
 ## Where things are
 
 | Path | What it is |

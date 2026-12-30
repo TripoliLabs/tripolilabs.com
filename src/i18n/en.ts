@@ -23,20 +23,20 @@ const en = {
   },
   grid: {
     title: 'So we started measuring.',
-    body: 'Our first project puts small solar-powered sensors around the city and publishes every number they read.',
+    body: 'Our first project is a network of small solar-powered sensors across the city, with every number they read made public.',
     note: 'Sensor positions here are an illustration.',
   },
   atrigrid: {
     title: 'Atrigrid',
-    lede: 'An open sensing grid for Tripoli. The boxes need no socket and no Wi‑Fi, so they keep working when the power cuts.',
+    lede: 'An open data grid for Tripoli. The boxes need no socket and no Wi‑Fi, so they keep working when the power cuts.',
     facts: [
-      ['What it measures', 'Fine dust, temperature and humidity. Water and power are planned on the same grid.'],
-      ['Where it stands', 'The gateway is ready and the first three sensors are being installed.'],
+      ['What it measures', 'Fine dust, temperature and humidity. Water, electricity and more are planned on the same grid.'],
+      ['Where it stands', 'The gateway is ready and the first three sensors are being built.'],
       ['What’s open', 'The hardware designs, the firmware, the server and the data, under AGPL‑3.0.'],
     ],
     visit: 'Visit atrigrid.com',
     code: 'Read the code',
-    alt: 'The Atrigrid sensor box taken apart: a solar panel on its frame, the circuit board, the housing and the vented base',
+    alt: 'The Atrigrid sensor box taken apart: a wide solar panel, the lid that holds it, a teal rain skirt, the circuit board, the housing, and the dust sensor with its small door',
   },
   sea: {
     title: 'The next project is open water.',

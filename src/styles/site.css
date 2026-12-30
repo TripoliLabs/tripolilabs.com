@@ -251,6 +251,24 @@ main {
   column-gap: clamp(2rem, 5vw, 6rem);
   padding: 12vh var(--gutter) 16vh;
   background: var(--paper);
+  position: relative;
+}
+/* the city fades out under this section instead of being cut off by its edge */
+.project::before,
+.project::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 26vh;
+  pointer-events: none;
+}
+.project::before {
+  bottom: 100%;
+  background: linear-gradient(transparent, var(--paper));
+}
+.project::after {
+  top: 100%;
+  background: linear-gradient(var(--paper), transparent);
 }
 .project h2 {
   grid-area: 1 / 1 / 2 / -1;
@@ -278,8 +296,10 @@ main {
   display: block;
   width: 100%;
   height: auto;
-  /* the render's soft shadow stops at the picture's edge; this lets it fade out */
-  mask-image: radial-gradient(closest-side, #000 72%, transparent);
+  /* the render's soft shadow stops at the picture's edge; this lets it fade out,
+     well clear of the solar panel's corners */
+  mask-image: linear-gradient(to right, transparent, #000 9%, #000 88%, transparent), linear-gradient(#000 84%, transparent);
+  mask-composite: intersect;
   mix-blend-mode: multiply;
 }
 .box canvas {
