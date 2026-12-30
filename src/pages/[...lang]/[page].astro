@@ -1,0 +1,100 @@
+---
+/** The pages behind the start page: the forms, the open tasks, and the page of one message or task. */
+import '@fontsource-variable/readex-pro/wght.css';
+import '../../styles/site.css';
+import '../../styles/pages.css';
+import logo from '../../assets/logo.svg?raw';
+import Form from '../../components/Form.astro';
+import en from '../../i18n/en';
+import ar from '../../i18n/ar';
+import forms, { PAGES, type Kind } from '../../i18n/forms';
+
+export const getStaticPaths = () =>
+  (['en', 'ar'] as const).flatMap((lang) =>
+    [...PAGES, 'thread' as const, 'sent' as const].map((page) => ({
+      params: { lang: lang === 'ar' ? 'ar' : undefined, page },
+      props: { lang, page },
+    })));
+
+const { lang, page } = Astro.props;
+const site = lang === 'ar' ? ar : en;
+const t = forms[lang];
+const home = lang === 'ar' ? '/ar/' : '/';
+const swap = lang === 'ar' ? '/' : '/ar/';
+const title = page === 'thread' ? t.thread.title : t[page].title;
+const intro = page === 'thread' ? '' : page === 'sent' ? t.sent.body : t[page].intro;
+const full = (path: string) => new URL(path, Astro.site).href;
+const listed = page !== 'thread' && page !== 'sent';
+---
+<!doctype html>
+<html lang={lang} dir={site.dir} class="page">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`${title.replace(/\.$/, '')} · TripoliLabs`}</title>
+    {listed ? (
+      <meta name="description" content={intro} />
+      <link rel="canonical" href={full(`${home}${page}/`)} />
+      <link rel="alternate" hreflang="en" href={full(`/${page}/`)} />
+      <link rel="alternate" hreflang="ar" href={full(`/ar/${page}/`)} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={intro} />
+      <meta property="og:type" content="website" />
+      <meta property="og:site_name" content="TripoliLabs" />
+      <meta property="og:url" content={full(`${home}${page}/`)} />
+      <meta property="og:image" content={full('/share.png')} />
+      <meta property="og:image:alt" content="TripoliLabs" />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta name="twitter:card" content="summary_large_image" />
+    ) : <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#f08a2c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <a class="skip" href="#main">{site.skip}</a>
+    <div class="top">
+      <header>
+        <a class="logo" href={home} aria-label="TripoliLabs"><Fragment set:html={logo} /></a>
+        <nav aria-label={site.nav.label}>
+          <a id="swap" href={`${swap}${page}/`} lang={site.other.lang} hreflang={site.other.lang} aria-label={site.other.name}>{site.other.label}</a>
+        </nav>
+      </header>
+      <div class="opening">
+        <h1 id="title" dir={page === 'thread' ? 'auto' : undefined}>{title}</h1>
+        {intro && <p>{intro}</p>}
+        {page === 'sent' && <p class="actions"><a class="button" href={home}>{t.sent.back}</a></p>}
+        {page === 'thread' && <p id="received" hidden><strong>{t.thread.received}</strong> {t.thread.keep}</p>}
+      </div>
+    </div>
+
+    <main id="main">
+      {page === 'tasks' && (
+        <ul id="tasks" data-words={JSON.stringify(t.tasks)} data-thread={`${home}thread/`} aria-live="polite">
+          <li class="state">{t.tasks.loading}</li>
+        </ul>
+        <noscript><p>{t.thread.script} <a class="link" href="https://github.com/TripoliLabs">GitHub</a></p></noscript>
+      )}
+      {page === 'thread' && (
+        <div id="thread" data-words={JSON.stringify(t.thread)}><p class="state">{t.thread.loading}</p></div>
+        <noscript><p>{t.thread.script} <a class="link" href="https://github.com/TripoliLabs">GitHub</a></p></noscript>
+        <section id="help" hidden>
+          <h2>{t.help.title}</h2>
+          <p>{t.help.intro}</p>
+          <Form kind="help" lang={lang} />
+        </section>
+      )}
+      {listed && page !== 'tasks' && <Form kind={page as Kind} lang={lang} />}
+
+      <nav class="also" aria-label={t.also}>
+        <p>{t.also}</p>
+        <ul>{PAGES.filter((p) => p !== page).map((p) => <li><a class="link" href={`${home}${p}/`}>{t[p].link}</a></li>)}</ul>
+      </nav>
+    </main>
+    <script>
+      import '../../scripts/pages';
+    </script>
+  </body>
+</html>

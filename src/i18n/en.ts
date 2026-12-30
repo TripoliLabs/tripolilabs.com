@@ -57,11 +57,6 @@ const en = {
   join: {
     title: 'Come build it with us.',
     body: 'You don’t have to write code. We also need people with ideas and the initiative to start something, and people who can solder, design, or lend us a spot on their roof or balcony.',
-    ways: [
-      ['Pick an open task', 'https://github.com/TripoliLabs/atrigrid/issues'],
-      ['Ask a question or offer a spot', 'https://github.com/TripoliLabs/atrigrid/issues/new/choose'],
-      ['Propose a project', 'https://github.com/TripoliLabs/tripolilabs.com/issues/new?template=project.yml'],
-    ],
     github: 'TripoliLabs on GitHub',
   },
   footer: {

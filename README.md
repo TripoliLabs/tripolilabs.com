@@ -55,6 +55,24 @@ The page starts with whichever the visitor's device asks for, and the switch at
 the top changes it. Without WebGL or JavaScript the page is still complete, on
 flat colour.
 
+## Messages from the website
+
+People can propose a project, ask, report a problem, offer a roof or balcony, or take
+on a task without a GitHub account. The questions are in `src/i18n/forms.ts`, the
+pages in `src/pages/[...lang]/[page].astro`, and Cloudflare runs the code in `functions/`.
+
+| From the page | Becomes an issue in |
+| --- | --- |
+| Propose, ask, report | [`community`](https://github.com/TripoliLabs/community), which is public. The sender gets a page here that shows the answers. |
+| Offer a spot, help with a task, and all contact details | `inbox`, which only the team can see. |
+
+Both go on the organisation's board. When a message belongs to one project, move it
+there with GitHub's *Transfer issue*. The tasks page lists the open issues of every
+public repository; the label `good first issue` puts one at the top.
+
+The site writes as a GitHub App. `node scripts/connect-github.mjs` sets it up, once.
+`pnpm build && node scripts/test-forms.mjs` tests all of it against a stand-in for GitHub.
+
 ## Licence
 
 The code is under [AGPL-3.0](LICENSE). The data has its own terms:

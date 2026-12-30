@@ -4,6 +4,7 @@ import latin from '@fontsource-variable/readex-pro/files/readex-pro-latin-wght-n
 import arabic from '@fontsource-variable/readex-pro/files/readex-pro-arabic-wght-normal.woff2?url';
 import '../styles/site.css';
 import logo from '../assets/logo.svg?raw';
+import forms, { PAGES } from '../i18n/forms';
 import type { Copy } from '../i18n/en';
 import { SENSORS } from '../scripts/scenes';
 
@@ -17,7 +18,6 @@ const full = (path: string) => new URL(url(path), Astro.site).href;
 const home = url(t.lang === 'ar' ? 'ar/' : '');
 const other = url(t.other.lang === 'ar' ? 'ar/' : '');
 const ORG = 'https://github.com/TripoliLabs';
-const PROPOSE = t.join.ways[2][1];
 
 // metres from the clock tower: x east, y north
 const places = [
@@ -180,7 +180,7 @@ const places = [
         <div class="text">
           <h2>{t.sea.title}</h2>
           <p>{t.sea.body}</p>
-          <p class="actions"><a class="button" href={PROPOSE}>{t.sea.action}</a></p>
+          <p class="actions"><a class="button" href={`${home}propose/`}>{t.sea.action}</a></p>
         </div>
       </section>
 
@@ -200,7 +200,7 @@ const places = [
           <h2>{t.join.title}</h2>
           <p>{t.join.body}</p>
           <ul>
-            {t.join.ways.map(([name, href]) => <li><a class="link" href={href}>{name}</a></li>)}
+            {PAGES.map((page) => <li><a class="link" href={`${home}${page}/`}>{forms[t.lang as 'en' | 'ar'][page].link}</a></li>)}
           </ul>
         </div>
         <footer>

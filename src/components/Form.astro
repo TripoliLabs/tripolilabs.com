@@ -1,0 +1,47 @@
+---
+import forms, { LIMIT, OPEN, type Kind } from '../i18n/forms';
+interface Props { kind: Kind; lang: 'en' | 'ar' }
+const { kind, lang } = Astro.props;
+const t = forms[lang];
+const form = t[kind];
+const open = OPEN.includes(kind);
+const you = [
+  { name: 'name', label: open ? t.you.name : t.you.namePrivate, hint: open ? t.you.nameHint : '', auto: 'name', needed: !open },
+  { name: 'contact', label: t.you.contact, hint: open ? t.you.contactHint : t.you.contactPrivate, auto: 'email', needed: !open },
+];
+---
+<form class="form" method="post" action="/api/send" data-errors={JSON.stringify(t.errors)} data-sending={t.sending}>
+  <input type="hidden" name="kind" value={kind} />
+  <input type="hidden" name="lang" value={lang} />
+  {kind === 'help' && <input type="hidden" name="task" />}
+  <!-- not for people: it catches machines that fill in every field -->
+  <div class="trap" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off" /></div>
+  {form.fields.map((f) => f.options ? (
+    <fieldset>
+      <legend>{f.label}</legend>
+      <div class="choices">
+        {f.options.map((o) => <label><input type="radio" name={f.name} value={o} required={f.needed} /><span>{o}</span></label>)}
+      </div>
+    </fieldset>
+  ) : (
+    <div class="field">
+      <label for={f.name}>{f.label}{!f.needed && <small> ({t.you.optional})</small>}</label>
+      {f.hint && <p id={`${f.name}-hint`}>{f.hint}</p>}
+      {f.rows
+        ? <textarea id={f.name} name={f.name} rows={f.rows} maxlength={LIMIT.text} required={f.needed} dir="auto" aria-describedby={f.hint && `${f.name}-hint`} />
+        : <input id={f.name} name={f.name} maxlength={LIMIT.line} required={f.needed} dir="auto" autocomplete="off" aria-describedby={f.hint && `${f.name}-hint`} />}
+    </div>
+  ))}
+  <div class="pair">
+    {you.map((f) => (
+      <div class="field">
+        <label for={f.name}>{f.label}{!f.needed && <small> ({t.you.optional})</small>}</label>
+        <input id={f.name} name={f.name} maxlength={LIMIT.line} required={f.needed} dir="auto" autocomplete={f.auto} aria-describedby={f.hint && `${f.name}-hint`} />
+        {f.hint && <p id={`${f.name}-hint`}>{f.hint}</p>}
+      </div>
+    ))}
+  </div>
+  <p class="who-sees">{open ? t.open : t.shut}</p>
+  <p class="wrong" role="alert"></p>
+  <button class="button" type="submit">{form.send}</button>
+</form>
