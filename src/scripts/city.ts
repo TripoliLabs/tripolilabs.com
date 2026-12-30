@@ -4,6 +4,9 @@
  */
 import { SENSORS, type Scene } from './scenes';
 
+/** The most boxes of words the city can make way for at once. */
+const WORDS = 10;
+
 const VERT = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aV;              // unit cylinder: x, y, and 0 at the foot or 1 at the top
@@ -19,10 +22,25 @@ uniform vec3 uSensor[${SENSORS.length}];    // x, y, strength
 uniform vec3 uTouch;                        // x, y, strength
 uniform float uRise, uFade, uFold, uGrow, uHaze, uFar;
 uniform vec3 uInk, uPaper, uHot, uDeep;
+uniform vec4 uWords[${WORDS}];              // boxes around the words: centre and half size, in CSS pixels
+uniform int uCount;
+uniform vec2 uScreen;                       // the screen, in CSS pixels
+uniform float uLens;                        // CSS pixels per metre, one metre from the eye
+uniform bool uSensing;
 uniform vec4 uClear;                        // where the words are: a line across the screen (a, b, c) and its strength
 uniform int uKind;                          // 0 buildings, 1 a flat disc, 2 a post
 uniform vec3 uPost;                         // kind 1 and 2: height, radius, ground
 out vec3 vColour;
+// how far a point on the ground is from the nearest words, in CSS pixels
+float words(vec4 q) {
+  vec2 p = (q.xy / q.w * vec2(.5, -.5) + .5) * uScreen;
+  float d = 1e5;
+  for (int i = 0; i < uCount; i++) {
+    vec2 e = abs(p - uWords[i].xy) - uWords[i].zw;
+    d = min(d, length(max(e, 0.)) + min(max(e.x, e.y), 0.));
+  }
+  return d;
+}
 void main() {
   float t = clamp(uFold * 1.7 - aSeed * 0.7, 0., 1.);
   t = t * t * (3. - 2. * t);
@@ -31,7 +49,7 @@ void main() {
   float rise = uRise, fade = uFade, hot = 0.;
   if (uKind == 0) {
     float near = 0.;
-    for (int i = 0; i < ${SENSORS.length}; i++) {
+    if (uSensing) for (int i = 0; i < ${SENSORS.length}; i++) {
       float d = distance(aAt, uSensor[i].xy) / 420.;
       near = max(near, uSensor[i].z * (1. - smoothstep(.55, 1., d)));
     }
@@ -54,6 +72,9 @@ void main() {
   if (uKind != 1) {                         // nothing is drawn behind the words
     vec4 q = uView * vec4(at, ground, 1.);
     r *= 1. - uClear.w * smoothstep(0., .16, dot(uClear.xyz, vec3(q.xy / q.w, 1.)));
+    // the city makes way for the words, wherever they are on the screen
+    float d = min(words(q), words(uView * vec4(at, ground + high, 1.))) - r * uLens / q.w;
+    r *= mix(smoothstep(6., 34., d), 1., uKind == 0 ? t : uFold);
   }
   vec3 p = vec3(at + aV.xy * r, ground + aV.z * high);
   gl_Position = uView * vec4(p, 1.);
@@ -65,7 +86,7 @@ void main() {
   cap = mix(cap, uHot, hot);
   if (uKind > 0) cap = uDeep;
   float lit = .5 + .5 * dot(aV.xy, normalize(vec2(-.8, -.55)));
-  vec3 wall = mix(paper, cap, mix(.16, .78, aV.z) * mix(1.05, .45, lit));
+  vec3 wall = mix(paper, cap, mix(.66, .3, lit));
   vec3 c = mix(cap, wall, uKind == 1 ? 0. : aSide);
   float away = uHaze * smoothstep(1.02, 1.75, distance(uEye, p) / uFar);
   vColour = mix(c, uPaper, uKind == 1 ? 0. : away);
@@ -90,27 +111,34 @@ const ISLES = 4;
 const STROKE = Math.round(1.7 * 90.92 * 10);
 const FOV = (24 * Math.PI) / 180;
 
-function cylinder(sides: number): Float32Array {
+/** A cylinder without a floor: the cap's corners, then the wall's, each used by several triangles. */
+function cylinder(sides: number): [Float32Array, Uint16Array] {
   const v: number[] = [];
-  const at = (i: number) => {
-    const a = (i / sides) * 2 * Math.PI;
-    return [Math.cos(a), Math.sin(a)];
+  const order: number[] = [];
+  const ring = (z: number, side: number) => {
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * 2 * Math.PI;
+      v.push(Math.cos(a), Math.sin(a), z, side);
+    }
   };
+  ring(1, 0);
+  ring(0, 1);
+  ring(1, 1);
   for (let i = 0; i < sides; i++) {
-    const [ax, ay] = at(i);
-    const [bx, by] = at(i + 1);
-    if (i > 0 && i < sides - 1) v.push(1, 0, 1, 0, ax, ay, 1, 0, bx, by, 1, 0);
-    v.push(ax, ay, 0, 1, bx, by, 0, 1, bx, by, 1, 1);
-    v.push(ax, ay, 0, 1, bx, by, 1, 1, ax, ay, 1, 1);
+    const n = (i + 1) % sides;
+    if (i > 0 && i < sides - 1) order.push(0, i, n);
+    order.push(sides + i, sides + n, 2 * sides + n, sides + i, 2 * sides + n, 2 * sides + i);
   }
-  return new Float32Array(v);
+  return [new Float32Array(v), new Uint16Array(order)];
 }
 
 export class City {
   private gl: WebGL2RenderingContext;
   private u: Record<string, WebGLUniformLocation | null> = {};
   private vao: WebGLVertexArrayObject[] = [];
-  private verts: number[] = [];
+  private corners: number[] = [];
+  /** Boxes around the words on the screen, in CSS pixels: centre x, y, half width, half height. */
+  words: number[][] = [];
   private count = 0;
   private rounds = 0;
   private view = new Float32Array(16);
@@ -165,13 +193,13 @@ export class City {
       );
     }
     this.count = n - ISLES;
-    this.mesh(cylinder(light ? 7 : 10), each.subarray(0, this.count * 9));
+    this.mesh(cylinder(light ? 9 : 14), each.subarray(0, this.count * 9));
     // things big enough to show their corners get a smooth outline: the islands,
     // then the mark's dots, which grow under the buildings as these arrive
     const round = [...each.subarray(this.count * 9)];
     for (let i = 1; to(2)[i] !== STROKE; i++) round.push(to(0)[i], to(1)[i], 0, 0, 0, to(0)[i], to(1)[i], to(2)[i], 1);
     this.rounds = round.length / 9;
-    this.mesh(cylinder(96), new Float32Array(round));
+    this.mesh(cylinder(128), new Float32Array(round));
 
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
@@ -180,7 +208,7 @@ export class City {
     gl.uniform3fv(this.u.uPaper, PAPER);
   }
 
-  private mesh(verts: Float32Array, each: Float32Array) {
+  private mesh([verts, order]: [Float32Array, Uint16Array], each: Float32Array) {
     const { gl } = this;
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
@@ -198,7 +226,9 @@ export class City {
       gl.vertexAttribDivisor(at, 1);
     }
     this.vao.push(vao);
-    this.verts.push(verts.length / 4);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
+    this.corners.push(order.length);
   }
 
   resize(ratio: number) {
@@ -286,6 +316,12 @@ export class City {
     gl.uniform1f(u.uFold, s.fold);
     // from far away a building is less than a pixel wide, so it is drawn a little larger
     gl.uniform1f(u.uGrow, 1 + 0.35 * Math.min(1, span / 6000));
+    const words = this.words.slice(0, WORDS);
+    if (words.length) gl.uniform4fv(u.uWords, words.flat());
+    gl.uniform1i(u.uCount, words.length);
+    gl.uniform2f(u.uScreen, this.canvas.clientWidth, this.canvas.clientHeight);
+    gl.uniform1f(u.uLens, this.canvas.clientHeight / 2 / Math.tan(FOV / 2));
+    gl.uniform1i(u.uSensing, s.sensors > 0.01 ? 1 : 0);
     gl.uniform4f(u.uClear, ...clear, s.clear);
     gl.uniform4f(u.uDisc, ...HEART, disc, s.fold);
     gl.uniform3fv(u.uTouch, this.touch);
@@ -295,16 +331,16 @@ export class City {
 
     gl.bindVertexArray(this.vao[0]);
     gl.uniform1i(u.uKind, 0);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, this.verts[0], this.count);
+    gl.drawElementsInstanced(gl.TRIANGLES, this.corners[0], gl.UNSIGNED_SHORT, 0, this.count);
 
     gl.bindVertexArray(this.vao[1]);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, this.verts[1], s.fold > 0.3 ? this.rounds : ISLES);
+    gl.drawElementsInstanced(gl.TRIANGLES, this.corners[1], gl.UNSIGNED_SHORT, 0, s.fold > 0.3 ? this.rounds : ISLES);
     const round = (kind: number, x: number, y: number, r: number, h: number, z: number, c: Vec3) => {
       gl.uniform1i(u.uKind, kind);
       gl.uniform3f(u.uPost, h, r, z);
       gl.uniform3fv(u.uDeep, c);
       gl.vertexAttrib4f(2, x, y, 0, 1);
-      gl.drawArrays(gl.TRIANGLES, 0, this.verts[1]);
+      gl.drawElements(gl.TRIANGLES, this.corners[1], gl.UNSIGNED_SHORT, 0);
     };
     gl.disableVertexAttribArray(2);
     if (disc > 1) round(1, ...HEART, disc, 1, -span * 0.004 - 2, HOT);

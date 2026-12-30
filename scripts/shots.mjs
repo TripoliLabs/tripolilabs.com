@@ -1,6 +1,8 @@
 // Pictures of the built site, to check it by eye:
 //   node scripts/shots.mjs still   every size, the version without motion, one tall picture each
 //   node scripts/shots.mjs moving  the version with motion, stopped at every step and between steps
+//   node scripts/shots.mjs read    measures the contrast behind every line of text, all the way down the page
+//                                  (CALM=1 for the version without motion)
 //   node scripts/shots.mjs rest    no WebGL, no JavaScript, the pointer, and the share image
 import { chromium } from 'playwright-core';
 import { mkdirSync, readdirSync } from 'node:fs';
@@ -9,11 +11,16 @@ import { homedir } from 'node:os';
 const [what = 'still', only = '', url = 'http://localhost:4321/'] = process.argv.slice(2);
 const out = 'shots';
 mkdirSync(out, { recursive: true });
-const cache = `${homedir()}/.cache/ms-playwright`;
-const shell = readdirSync(cache).find((d) => d.startsWith('chromium_headless_shell'));
-const executablePath = process.env.CHROME || `${cache}/${shell}/chrome-headless-shell-linux64/chrome-headless-shell`;
-const gl = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const launch = (args = gl) => chromium.launch({ executablePath, args });
+// CHROME=<path> uses that browser and the computer's graphics card. Without it, Playwright's
+// own headless browser draws in software, which is slow.
+const own = () => {
+  const cache = `${homedir()}/.cache/ms-playwright`;
+  const shell = readdirSync(cache).find((d) => d.startsWith('chromium_headless_shell'));
+  return `${cache}/${shell}/chrome-headless-shell-linux64/chrome-headless-shell`;
+};
+const executablePath = process.env.CHROME || own();
+const gl = process.env.CHROME ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+const launch = (args = gl) => chromium.launch({ executablePath, args, ...(process.env.CHROME && { ignoreDefaultArgs: ['--enable-unsafe-swiftshader', '--disable-gpu'] }) });
 
 const sizes = {
   'phone-small': [320, 568], phone: [390, 844], 'phone-side': [844, 390], tablet: [820, 1180], 'tablet-side': [1180, 820],
@@ -23,8 +30,14 @@ const sizes = {
 const chosen = (list) => Object.entries(sizes).filter(([n]) => (only ? only.split(',') : list).includes(n));
 
 async function open(browser, name, [width, height], options = {}) {
-  const page = await browser.newPage({ viewport: { width, height }, ...options });
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(process.env.DPR || 1), ...options });
   page.on('console', (m) => m.type() === 'error' && console.log(name, m.text()));
+  // software rendering is slow, so only the pictures meant for looking at are drawn at full quality
+  if (!process.env.SHARP) await page.route('**/*', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue();
+    const answer = await route.fetch();
+    return route.fulfill({ response: answer, body: (await answer.text()).replace('data-most="11000000"', 'data-most="1"') });
+  });
   page.on('pageerror', (e) => console.log(name, e.message));
   await page.goto(url + (name.startsWith('ar-') ? 'ar/' : ''));
   if (options.javaScriptEnabled !== false) await page.waitForSelector('html:is(.has-city, .no-city)');
@@ -32,6 +45,13 @@ async function open(browser, name, [width, height], options = {}) {
   if (wide > 0) console.log(name, `scrolls sideways by ${wide}px`);
   return page;
 }
+
+/** Waits until the city has stopped and has been drawn at full quality. */
+const settle = async (page) => {
+  await page.waitForTimeout(60);
+  if (await page.evaluate(() => document.documentElement.classList.contains('still'))) return page.waitForTimeout(150);
+  await page.waitForFunction(() => document.querySelector('#city').dataset.state === 'sharp', null, { timeout: 20000 }).catch(() => console.log('never settled'));
+};
 
 /** Any words that stand on other words, or leave the screen. */
 const clashes = () => {
@@ -88,11 +108,75 @@ if (what === 'moving') {
         if (id === 'join') scrollTo(0, 1e6);
         else scrollTo(0, at(all[k]) + (all[k + 1] ? (at(all[k + 1]) - at(all[k])) * t : 0));
       }, [id, t]);
-      await page.waitForTimeout(1600);
+      await settle(page);
       await page.screenshot({ path: `${out}/moving-${name}-${String(i).padStart(2, '0')}.png` });
     }
     await browser.close();
   }));
+}
+
+if (what === 'read') {
+  const step = Number(process.env.STEP || 0.22); // of a screen
+  const queue = chosen(Object.keys(sizes));
+  const next = async () => {
+    const job = queue.shift();
+    if (!job) return;
+    const [name, size] = job;
+    const browser = await launch();
+    const page = await open(browser, name, size, process.env.CALM ? { reducedMotion: 'reduce' } : {});
+    const lab = await browser.newPage(); // reads the pictures' pixels
+    await page.addStyleTag({ content: 'html { scroll-behavior: auto !important } .unseen :is(h1, h2, p, li, dl, .logo, nav > *) { opacity: 0 !important }' });
+    await page.waitForTimeout(1600);
+    const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    let checked = 0;
+    let worst = [21, ''];
+    for (let y = 0; y < end + 1; y = y === end ? end + 1 : Math.min(end, y + size[1] * step)) {
+      await page.evaluate((v) => scrollTo(0, v), y);
+      await settle(page);
+      const words = await page.evaluate(() => {
+        const range = document.createRange();
+        return [...document.querySelectorAll('.logo, nav > *, h1, h2, .scene p:not(.actions), .scene li')].flatMap((el) => {
+          range.selectNodeContents(el);
+          return [...range.getClientRects()].filter((r) => r.width > 3 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)
+            .map((r) => ({ text: el.textContent.trim().slice(0, 30), colour: getComputedStyle(el).color, box: [r.x, r.y, r.width, r.height] }));
+        });
+      });
+      await page.evaluate(() => document.body.classList.add('unseen'));
+      const shot = (await page.screenshot()).toString('base64');
+      await page.evaluate(() => document.body.classList.remove('unseen'));
+      const found = await lab.evaluate(async ({ shot, words, width }) => {
+        const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+        const c = new OffscreenCanvas(img.width, img.height).getContext('2d');
+        c.drawImage(img, 0, 0);
+        const k = img.width / width;
+        const light = (v) => v.map((n) => (n /= 255) <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4).reduce((s, n, i) => s + n * [0.2126, 0.7152, 0.0722][i], 0);
+        return words.map(({ text, colour, box }) => {
+          const [x, y, w, h] = box.map((v) => Math.round(v * k));
+          const left = Math.max(0, x), top = Math.max(0, y);
+          const cw = Math.min(img.width, x + w) - left, ch = Math.min(img.height, y + h) - top;
+          if (cw < 1 || ch < 1) return null;
+          const d = c.getImageData(left, top, cw, ch).data;
+          const ink = light(colour.match(/[\d.]+/g).slice(0, 3).map(Number));
+          const all = [];
+          for (let i = 0; i < d.length; i += 4) {
+            const p = light([d[i], d[i + 1], d[i + 2]]);
+            all.push((Math.max(p, ink) + 0.05) / (Math.min(p, ink) + 0.05));
+          }
+          all.sort((a, b) => a - b);
+          return [all[Math.floor(all.length * 0.002)], text];
+        }).filter(Boolean);
+      }, { shot, words, width: size[0] });
+      checked += found.length;
+      for (const f of found) {
+        if (f[0] < worst[0]) worst = f;
+        if (f[0] < 4.5) console.log(`  ${name} at ${Math.round(y)}: "${f[1]}" has a contrast of only ${f[0].toFixed(1)}`);
+      }
+    }
+    console.log(`${name}: ${checked} pieces of text checked, lowest contrast ${worst[0].toFixed(1)} ("${worst[1]}")`);
+    await browser.close();
+    await next();
+  };
+  await Promise.all([next(), next(), next()]);
 }
 
 if (what === 'rest') {

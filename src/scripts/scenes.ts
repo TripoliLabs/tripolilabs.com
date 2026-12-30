@@ -53,7 +53,8 @@ export function scenes(tall: boolean, rtl: boolean, aspect: number): Record<stri
     : { fx: 0.68, fy: 0.47, fw: 0.66, fh: 0.96 };
   const logo = tall ? { fx: 0.5, fy: 0.16, fw: 0.8, fh: 0.27 } : { fx: 0.71, fy: 0.45, fw: 0.54, fh: 0.84 };
   const alone = { fw: 0.9, fh: 0.84 };
-  const city = { ...base, ...side, x: 0, y: 250, w: 5800, h: 7600, pitch: 30, yaw: 128, clear: 1, haze: 1 };
+  // on a phone the city is cut at the edges, so that its buildings stay big enough to see
+  const city = { ...base, ...side, x: 0, y: 250, w: tall ? 4300 : 5800, h: 7600, pitch: 30, yaw: 128, clear: 1, haze: 1 };
   const mark = { ...base, x: -622, y: 78, w: 11100, h: 11100, rise: 0, fold: 1 };
   const all: Record<string, Scene> = {
     hero: tall

@@ -268,11 +268,10 @@ main {
 .box {
   position: relative;
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 2; /* under the name, never behind it */
   align-self: start;
   justify-self: center;
   width: min(100%, 92vh);
-  margin-block-start: calc(var(--name) * 0.67);
 }
 .box img,
 .box canvas {
