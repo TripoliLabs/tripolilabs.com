@@ -67,7 +67,7 @@ export async function onRequestPost({ request, env, waitUntil }: { request: Requ
     const reach = `**Name:** ${line(name) || 'not given'}\n**Contact:** ${line(contact)}`;
 
     if (open) {
-      const from = `<sub>${name ? `From **${line(name)}**, sent` : 'Sent'} through [tripolilabs.com](https://tripolilabs.com)</sub>`;
+      const from = `<sub>${name ? `**${line(name)}** · ` : ''}${forms[lang].through} [tripolilabs.com](https://tripolilabs.com)</sub>`;
       const made = await issue(COMMUNITY, heading(value('title')), [...answers, from].join('\n\n'), [LABEL[kind]]);
       if (contact) {
         // the message itself has arrived, so a problem here must not make anyone send it twice

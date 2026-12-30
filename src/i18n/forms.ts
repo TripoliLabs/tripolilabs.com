@@ -118,6 +118,7 @@ const en = {
     script: 'This page needs JavaScript. You can read the same thing on GitHub.',
   },
   sent: { title: 'We got it. Thank you.', body: 'Someone from the team will contact you.', back: 'Back to the start' },
+  through: 'Sent through',
   also: 'You can also',
 };
 
@@ -214,6 +215,7 @@ const ar: typeof en = {
     script: 'تحتاج هذه الصفحة إلى JavaScript. يمكنك قراءة المحتوى نفسه على GitHub.',
   },
   sent: { title: 'وصلتنا رسالتك. شكراً لك.', body: 'سيتواصل معك أحد أعضاء الفريق.', back: 'العودة إلى البداية' },
+  through: 'أُرسلت عبر',
   also: 'يمكنك أيضاً أن',
 };
 
