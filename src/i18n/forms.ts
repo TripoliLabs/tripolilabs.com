@@ -63,7 +63,7 @@ const en = {
     title: 'Report a problem.',
     intro: 'Something broken, wrong or hard to use? Tell us, even if you are not sure.',
     fields: [
-      { name: 'about', label: 'What is it about?', options: ['Atrigrid', 'This website', 'Something else'], needed: true },
+      { name: 'about', label: 'What is it about?', options: ['Atrigrid', 'Eye in orbit', 'This website', 'Something else'], needed: true },
       { name: 'title', label: 'The problem in one line', needed: true },
       { name: 'more', label: 'What happened?', hint: 'What you did, what you saw, and on which phone or computer.', rows: 5, needed: true },
     ],
@@ -160,7 +160,7 @@ const ar: typeof en = {
     title: 'أبلغ عن مشكلة.',
     intro: 'هل وجدت شيئاً معطّلاً أو خاطئاً أو صعب الاستخدام؟ أخبرنا، حتى لو لم تكن متأكّداً.',
     fields: [
-      { name: 'about', label: 'بمَ تتعلّق المشكلة؟', options: ['أتريغريد', 'هذا الموقع', 'شيء آخر'], needed: true },
+      { name: 'about', label: 'بمَ تتعلّق المشكلة؟', options: ['أتريغريد', 'طرابلس من الفضاء', 'هذا الموقع', 'شيء آخر'], needed: true },
       { name: 'title', label: 'المشكلة في سطر واحد', needed: true },
       { name: 'more', label: 'ماذا حدث؟', hint: 'ماذا فعلت، وماذا رأيت، وعلى أيّ هاتف أو كمبيوتر.', rows: 5, needed: true },
     ],

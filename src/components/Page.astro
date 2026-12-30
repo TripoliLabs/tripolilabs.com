@@ -18,6 +18,7 @@ const full = (path: string) => new URL(url(path), Astro.site).href;
 const home = url(t.lang === 'ar' ? 'ar/' : '');
 const other = url(t.other.lang === 'ar' ? 'ar/' : '');
 const ORG = 'https://github.com/TripoliLabs';
+const MAIL = 'hello@tripolilabs.com';
 
 // metres from the clock tower: x east, y north
 const places = [
@@ -149,7 +150,8 @@ const places = [
 
       </div>
 
-      <section class="project" id="projects" data-cover>
+      <div id="projects" data-cover>
+      <section class="project">
         <h2>{t.atrigrid.title}</h2>
         <div class="box">
           <img
@@ -164,6 +166,7 @@ const places = [
           <canvas id="box" width="1600" height="1600" data-src={url('node')} data-frames="40" aria-hidden="true"></canvas>
         </div>
         <div class="details">
+          <img class="emblem" src={url('projects/atrigrid.svg')} alt="" width="32" height="32" loading="lazy" />
           <p class="lede">{t.atrigrid.mission}</p>
           <p class="why">{t.atrigrid.why}</p>
           <dl>
@@ -175,6 +178,29 @@ const places = [
           </p>
         </div>
       </section>
+
+      <section class="project eye">
+        <h2>{t.eye.title}</h2>
+        <!-- its logo, with the city itself as the iris: the satellite passes behind it and in front of it -->
+        <div class="orbit">
+          <svg viewBox="1 5.6 30 20.8" aria-hidden="true"><g transform="rotate(-22 16 16)"><path d="M1.8 16A14.2 5.2 0 0 1 30.2 16" /><circle r="1.35" /></g></svg>
+          <img src={url('projects/tripoli.webp')} alt={t.eye.alt} width="820" height="820" loading="lazy" />
+          <svg viewBox="1 5.6 30 20.8" aria-hidden="true"><g transform="rotate(-22 16 16)"><path d="M30.2 16A14.2 5.2 0 0 1 1.8 16" /><circle class="near" r="1.35" /></g></svg>
+        </div>
+        <div class="details">
+          <img class="emblem" src={url('projects/eye-in-orbit.svg')} alt="" width="42" height="32" loading="lazy" />
+          <p class="lede">{t.eye.mission}</p>
+          <p class="why">{t.eye.why}</p>
+          <dl>
+            {t.eye.facts.map(([name, text]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}
+          </dl>
+          <p class="actions">
+            <a class="button" href={`https://eye.tripolilabs.com/${t.lang === 'ar' ? 'ar/' : ''}`}>{t.eye.visit}</a>
+            <a class="link" href={`${ORG}/eye-in-orbit`}>{t.eye.code}</a>
+          </p>
+        </div>
+      </section>
+      </div>
 
       <section class="scene sea" data-scene="sea">
         <div class="text">
@@ -202,10 +228,12 @@ const places = [
           <ul>
             {PAGES.map((page) => <li><a class="link" href={`${home}${page}/`}>{forms[t.lang as 'en' | 'ar'][page].link}</a></li>)}
           </ul>
+          <p>{t.join.mail} <a class="link" href={`mailto:${MAIL}`} dir="ltr">{MAIL}</a></p>
         </div>
         <footer>
           <p>
             <a class="link" href={ORG}>{t.join.github}</a>
+            <a class="link" href="https://www.linkedin.com/company/tripolilabs/">{t.join.linkedin}</a>
             <a class="link" href={`${ORG}/tripolilabs.com`}>{t.footer.source}</a>
           </p>
           <p class="credit">
