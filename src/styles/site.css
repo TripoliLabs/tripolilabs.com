@@ -244,7 +244,7 @@ main {
   height: 110vh;
 }
 
-/* ---- Atrigrid ---- */
+/* ---- the projects ---- */
 .project {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -254,22 +254,20 @@ main {
   background: var(--paper);
   position: relative;
 }
-/* the city fades out under this section instead of being cut off by its edge */
-.project::before,
-.project::after {
+/* the city fades out under the first project instead of being cut off by its edge */
+#projects {
+  position: relative;
+}
+#projects::before {
   content: '';
   position: absolute;
   inset-inline: 0;
   height: 26vh;
   pointer-events: none;
 }
-.project::before {
+#projects::before {
   bottom: 100%;
   background: linear-gradient(transparent, var(--paper));
-}
-.project::after {
-  top: 100%;
-  background: linear-gradient(var(--paper), transparent);
 }
 .project h2 {
   grid-area: 1 / 1 / 2 / -1;
@@ -279,6 +277,9 @@ main {
   letter-spacing: -0.065em;
   margin-inline-start: -0.05em;
   text-wrap: nowrap;
+}
+:lang(ar) .eye {
+  --name: min(9.9vw, 34vh);
 }
 :lang(ar) .project h2 {
   letter-spacing: 0;
@@ -341,6 +342,88 @@ dd {
 }
 .details .actions {
   margin-block-start: 2.75rem;
+}
+
+.emblem {
+  display: block;
+  width: auto;
+  height: 4.2em;
+  margin-block-end: 1.75rem;
+}
+
+/* ---- Eye in orbit: its logo at full size ---- */
+.eye {
+  --name: min(14.6vw, 34vh);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  background: var(--ink);
+  color: var(--paper);
+}
+.eye .details {
+  grid-column: 2;
+}
+.eye .button {
+  background: var(--orange);
+  color: var(--ink);
+}
+.eye .button:hover {
+  box-shadow: 0 0 0 0.35em color-mix(in srgb, var(--orange) 35%, transparent);
+}
+.eye :focus-visible {
+  outline-color: var(--paper);
+}
+.orbit {
+  position: relative;
+  grid-row: 2;
+  align-self: start;
+  justify-self: center;
+  width: min(100%, 118vh);
+  margin-block-start: clamp(2rem, 6vw, 6rem);
+}
+.orbit svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.orbit svg + img + svg {
+  position: absolute;
+  inset: 0;
+}
+.orbit img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 64%;
+  height: auto;
+  border-radius: 50%;
+}
+.orbit path {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 0.62;
+  stroke-linecap: round;
+}
+.orbit circle {
+  fill: var(--orange);
+  offset-path: path('M1.8 16A14.2 5.2 0 0 1 30.2 16A14.2 5.2 0 0 1 1.8 16');
+  offset-distance: 45%;
+}
+.orbit .near {
+  opacity: 0;
+}
+:is(.moving, .flow) .orbit circle {
+  animation: orbit 16s linear infinite;
+}
+:is(.moving, .flow) .orbit .near {
+  animation: orbit 16s linear infinite, near 16s step-end infinite;
+}
+@keyframes orbit {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+/* the first half of the way is behind the city */
+@keyframes near {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
 }
 
 /* ---- who we are ---- */
@@ -447,8 +530,12 @@ footer .credit {
   .project {
     padding-block: 10vh;
   }
-  .box {
+  .box,
+  .orbit,
+  .eye .details {
     grid-area: auto;
+  }
+  .box {
     margin-block-start: 1rem;
   }
   .about dl div {
