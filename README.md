@@ -45,6 +45,10 @@ folder. You only need it if the map data or the logo changes.
 ## Two versions
 
 - **Moving:** one city behind the whole page, and scrolling moves the camera.
+  On phones and tablets the city is drawn once, as pictures, and the browser's own
+  scrolling moves them. Drawing it again at every step was too slow there. In
+  `main.ts` and `site.css` this is called `flow`. Browsers without scroll-driven
+  animations get the still version.
 - **Still:** nothing moves. Each scene is drawn once, as a picture in its own section.
 
 The page starts with whichever the visitor's device asks for, and the switch at

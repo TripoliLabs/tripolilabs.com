@@ -48,6 +48,8 @@ async function open(browser, name, [width, height], options = {}) {
 
 /** Waits until the city has stopped and has been drawn at full quality. */
 const settle = async (page) => {
+  // phones only have finished pictures, and their logo forms by itself
+  if (await page.evaluate(() => document.documentElement.classList.contains('flow'))) await page.waitForTimeout(100);
   await page.waitForTimeout(60);
   if (await page.evaluate(() => document.documentElement.classList.contains('still'))) return page.waitForTimeout(150);
   await page.waitForFunction(() => document.querySelector('#city').dataset.state === 'sharp', null, { timeout: 20000 }).catch(() => console.log('never settled'));
@@ -91,7 +93,7 @@ if (what === 'still') {
 if (what === 'moving') {
   const steps = [['hero', 0], ['hero', 0.5], ['city', 0], ['city', 0.5], ['blind', 0], ['grid', 0], ['sea', 0], ['above', 0], ['above', 0.42], ['above', 0.62], ['mark', 0], ['mark', 0.5], ['join', 0]];
   const [from, to] = (process.env.STEPS || '0-99').split('-').map(Number);
-  await Promise.all(chosen(['phone', 'laptop', 'desktop']).map(async ([name, size]) => {
+  await Promise.all(chosen(['laptop', 'desktop']).map(async ([name, size]) => {
     const browser = await launch();
     const page = await open(browser, name, size);
     await page.addStyleTag({ content: 'html { scroll-behavior: auto !important }' });
@@ -123,7 +125,7 @@ if (what === 'read') {
     if (!job) return;
     const [name, size] = job;
     const browser = await launch();
-    const page = await open(browser, name, size, process.env.CALM ? { reducedMotion: 'reduce' } : {});
+    const page = await open(browser, name, size, process.env.CALM ? { reducedMotion: 'reduce' } : /phone|tablet/.test(name) ? { isMobile: true, hasTouch: true } : {});
     const lab = await browser.newPage(); // reads the pictures' pixels
     await page.addStyleTag({ content: 'html { scroll-behavior: auto !important } .unseen :is(h1, h2, p, li, dl, .logo, nav > *) { opacity: 0 !important }' });
     await page.waitForTimeout(1600);
@@ -135,16 +137,20 @@ if (what === 'read') {
       await settle(page);
       const words = await page.evaluate(() => {
         const range = document.createRange();
+        // on an upright phone the words slip under the picture: there they are gone, not badly readable
+        const stage = document.querySelector('.stage');
+        const edge = stage.offsetHeight && innerWidth / innerHeight < 0.9 ? stage.getBoundingClientRect().bottom + 56 : -1;
+        const under = (el, r) => el.closest('.story .scene:not(.hero)') && r.top < edge;
         return [...document.querySelectorAll('.logo, nav > *, h1, h2, .scene p:not(.actions), .scene li')].flatMap((el) => {
           // words that are fading out are on their way, not there to be read
           if (Number(getComputedStyle(el.closest('.text') ?? el).opacity) < 0.9) return [];
           range.selectNodeContents(el);
-          return [...range.getClientRects()].filter((r) => r.width > 3 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)
+          return [...range.getClientRects()].filter((r) => !under(el, r) && r.width > 3 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)
             .map((r) => ({ text: el.textContent.trim().slice(0, 30), colour: getComputedStyle(el).color, box: [r.x, r.y, r.width, r.height] }));
         });
       });
       await page.evaluate(() => document.body.classList.add('unseen'));
-      const shot = (await page.screenshot()).toString('base64');
+      const shot = (await page.screenshot({ animations: 'allow' })).toString('base64');
       await page.evaluate(() => document.body.classList.remove('unseen'));
       const found = await lab.evaluate(async ({ shot, words, width }) => {
         const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());

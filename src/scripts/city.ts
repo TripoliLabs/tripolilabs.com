@@ -105,8 +105,10 @@ const INK = hex('#0c2231');
 const HOT = hex('#f08a2c');
 const DEEP = hex('#e67a17');
 const PAPER = hex('#ffffff');
-const HEART: [number, number] = [471, -240];
+/** The old city, where the orange dot stands. */
+export const HEART: [number, number] = [471, -240];
 const ISLES = 4;
+const SIDES = 14;
 /** The outline's radius in the file, which tells its points from the mark's dots. */
 const STROKE = Math.round(1.7 * 90.92 * 10);
 const FOV = (24 * Math.PI) / 180;
@@ -124,9 +126,10 @@ function cylinder(sides: number): [Float32Array, Uint16Array] {
   ring(1, 0);
   ring(0, 1);
   ring(1, 1);
+  // the caps come first, so that they can be drawn without the walls
+  for (let i = 1; i < sides - 1; i++) order.push(0, i, i + 1);
   for (let i = 0; i < sides; i++) {
     const n = (i + 1) % sides;
-    if (i > 0 && i < sides - 1) order.push(0, i, n);
     order.push(sides + i, sides + n, 2 * sides + n, sides + i, 2 * sides + n, 2 * sides + i);
   }
   return [new Float32Array(v), new Uint16Array(order)];
@@ -149,12 +152,13 @@ export class City {
   private shift = [0, 0];
   /** 0 before the first frame, 1 once the opening disc has grown. */
   opening = 0;
+  /** Seen from straight above the walls hide under the caps: leaving them out saves a phone most of the work. */
+  flat = false;
   touch: Vec3 = [0, 0, 0];
 
   constructor(
     private canvas: HTMLCanvasElement,
     file: ArrayBuffer,
-    light: boolean,
   ) {
     const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL 2 is not available');
@@ -193,7 +197,7 @@ export class City {
       );
     }
     this.count = n - ISLES;
-    this.mesh(cylinder(light ? 9 : 14), each.subarray(0, this.count * 9));
+    this.mesh(cylinder(SIDES), each.subarray(0, this.count * 9));
     // things big enough to show their corners get a smooth outline: the islands,
     // then the mark's dots, which grow under the buildings as these arrive
     const round = [...each.subarray(this.count * 9)];
@@ -331,7 +335,7 @@ export class City {
 
     gl.bindVertexArray(this.vao[0]);
     gl.uniform1i(u.uKind, 0);
-    gl.drawElementsInstanced(gl.TRIANGLES, this.corners[0], gl.UNSIGNED_SHORT, 0, this.count);
+    gl.drawElementsInstanced(gl.TRIANGLES, this.flat ? (SIDES - 2) * 3 : this.corners[0], gl.UNSIGNED_SHORT, 0, this.count);
 
     gl.bindVertexArray(this.vao[1]);
     gl.drawElementsInstanced(gl.TRIANGLES, this.corners[1], gl.UNSIGNED_SHORT, 0, s.fold > 0.3 ? this.rounds : ISLES);

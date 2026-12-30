@@ -185,9 +185,10 @@ nav :is(a, button) {
   height: 1.25rem;
   fill: currentColor;
 }
-.moving #motion .on,
+:is(.moving, .flow) #motion .on,
 .still #motion .off,
 html:not(.js) #motion,
+.fixed #motion,
 .no-city #motion {
   display: none;
 }
@@ -307,10 +308,10 @@ main {
   inset: 0;
 }
 /* the moving version starts with the whole box, not with this picture of its parts */
-.moving .box {
+:is(.moving, .flow) .box {
   aspect-ratio: 1;
 }
-.moving .box img {
+:is(.moving, .flow) .box img {
   display: none;
 }
 .details {
@@ -333,6 +334,10 @@ dt {
 }
 dd {
   max-width: 28em;
+}
+.why {
+  max-width: 28em;
+  margin-block-start: 1.25rem;
 }
 .details .actions {
   margin-block-start: 2.75rem;
@@ -430,20 +435,6 @@ footer .credit {
   }
   .scene:not(.hero, .join) {
     align-items: end;
-    min-height: 185vh;
-    padding-block-end: 6vh;
-  }
-  /* the words rise in, stay under the picture while they are read, and then fade (main.ts) */
-  .moving .scene:not(.hero, .join) .text {
-    position: sticky;
-    inset-block-end: 6vh;
-  }
-  /* the orange disc shrinks alone before the city gets its words */
-  .moving .hero + .scene {
-    margin-block-start: 45vh;
-  }
-  .moving .text:focus-within {
-    opacity: 1 !important;
   }
   .hero {
     align-items: start;
@@ -464,7 +455,9 @@ footer .credit {
     grid-template-columns: minmax(0, 1fr);
   }
   .join {
-    padding-block-start: 40vh;
+    gap: 3rem;
+    padding-block-start: 38vh;
+    padding-block-start: 38svh;
   }
 }
 
@@ -498,12 +491,219 @@ footer .credit {
   }
 }
 
+/* ---- phones and tablets: finished pictures, moved only by the browser's own scrolling ----
+   Everything is measured in svh, which an address bar that comes and goes does not change.
+   Only transform and opacity move, so scrolling never waits for a script.
+   (The build joins `animation` and `animation-timeline` in a way browsers refuse, so these are written out.) */
+.pin {
+  display: none;
+}
+.flow {
+  background: var(--orange); /* shows where the page is pulled past its ends */
+}
+.flow #city {
+  visibility: hidden;
+}
+.flow .join #city {
+  visibility: visible;
+  position: absolute;
+  z-index: -1;
+}
+/* after the phone is turned, the old picture must not hold the page at its old width */
+.flow :is(.sea, .join) {
+  overflow: clip;
+}
+.flow .join {
+  background: var(--orange);
+}
+.flow .sea {
+  background: var(--paper);
+}
+.flow .story {
+  position: relative;
+  background: var(--paper);
+  timeline-scope: --blind, --grid;
+  --tall: 100svh;
+}
+.stage {
+  --x: 50%;
+  --y: 28svh;
+}
+.flow .pin {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: clip; /* unlike hidden, this keeps the stage sticky; the disc must not widen the page */
+}
+.flow .stage {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  height: var(--tall);
+  background: var(--paper);
+}
+.stage :is(canvas, .grids, .tags, .skin, .pulses) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.flow .stage .names {
+  position: absolute;
+  height: 100%;
+}
+.flow .story .scene {
+  z-index: 2;
+  isolation: auto;
+}
+
+/* the orange disc shrinks onto the old city */
+.stage .disc {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 120vmax;
+  height: 120vmax;
+  margin: -60vmax;
+  border-radius: 50%;
+  background: var(--orange);
+  scale: 1.5;
+  animation-name: shrink;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(root);
+  animation-range: 0 70svh;
+}
+@keyframes shrink {
+  0% { scale: 1.5; }
+  20% { scale: 1; }
+  40% { scale: 0.56; }
+  55% { scale: 0.3; }
+  70% { scale: 0.14; }
+  85% { scale: 0.05; }
+  100% { scale: 0; }
+}
+.stage .skin {
+  height: 100svh;
+  transform-origin: var(--x) var(--y);
+  animation-name: skin;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(root);
+  animation-range: 0 18svh;
+}
+@keyframes skin {
+  to { scale: 0.8; opacity: 0; }
+}
+.stage .dots {
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+.has-city .stage .dots {
+  opacity: 1;
+}
+.flow .hero .text {
+  animation-name: leave;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(root);
+  animation-range: 10svh 34svh;
+}
+@keyframes leave {
+  to { opacity: 0; }
+}
+@keyframes come {
+  from { opacity: 0; }
+}
+
+/* and the next pictures melt in as their words arrive */
+.flow .tags {
+  animation-name: come;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(root);
+  animation-range: 60svh 72svh;
+}
+.flow .stage .names {
+  animation-name: leave;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: --blind;
+  animation-range: entry 0% entry 25%;
+}
+.stage .blind,
+.stage .grids {
+  animation-name: come;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: --blind;
+  animation-range: entry 5% entry 55%;
+}
+.stage .grids {
+  animation-timeline: --grid;
+}
+.flow [data-scene='blind'] {
+  view-timeline: --blind;
+}
+.flow [data-scene='grid'] {
+  view-timeline: --grid;
+}
+.pulses i {
+  position: absolute;
+  width: 4rem;
+  height: 2rem; /* a circle on the ground, seen from the camera's angle */
+  margin: -1rem -2rem;
+  border: 2px solid var(--orange);
+  border-radius: 50%;
+  animation: pulse 3.2s ease-out infinite;
+}
+.pulses i:nth-child(3n) { animation-delay: -1.1s; }
+.pulses i:nth-child(3n + 1) { animation-delay: -2.2s; }
+@keyframes pulse {
+  from { transform: scale(0.15); opacity: 0.9; }
+  70%, to { transform: scale(1); opacity: 0; }
+}
+
+.flow .story .hero + .scene {
+  margin-block-start: 44svh;
+}
+
+@media (max-aspect-ratio: 90/100) {
+  /* the picture keeps the upper part of the screen; the words come up below it and slip under its edge */
+  .flow .story {
+    --tall: 56svh;
+  }
+  .flow .stage {
+    z-index: 3;
+  }
+  .flow .stage::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 100%;
+    inset-inline: 0;
+    height: 3.5rem;
+    background: linear-gradient(var(--paper), transparent);
+  }
+  .flow .story .hero {
+    z-index: 4;
+  }
+  .flow .story .scene:not(.hero) {
+    align-items: start;
+    min-height: 0;
+    padding-block: 0 38svh;
+  }
+  .flow .story .scene:last-child {
+    padding-block-end: 12svh;
+  }
+}
+
 /* ---- without WebGL: flat colour instead of the city ---- */
 .no-city #city,
 .no-city .names,
 .no-city .gap,
 html:not(.js) :is(#city, .names, .gap),
-.still .gap {
+:is(.still, .flow) .gap {
   display: none;
 }
 
@@ -511,19 +711,19 @@ html:not(.js) :is(#city, .names, .gap),
 .still #city {
   visibility: hidden;
 }
-.still body > .names {
+:is(.still, .flow) body > .names {
   display: none;
 }
-.still .scene {
+:is(.still, .flow) .scene {
   min-height: 100vh;
   min-height: 100svh;
   isolation: isolate;
 }
-.still .scene:not(.hero, .join) {
+:is(.still, .flow) .scene:not(.hero, .join) {
   padding-block: 3.5rem;
 }
 
-.still .scene .names,
+:is(.still, .flow) .scene .names,
 .picture {
   position: absolute;
   inset: 0;
@@ -535,6 +735,9 @@ html:not(.js) :is(#city, .names, .gap),
 html:not(.js) :is(.hero, .join) {
   background: var(--orange);
 }
+.no-city .pin {
+  display: none;
+}
 .no-city .scene:not(.hero, .join),
 html:not(.js) .scene:not(.hero, .join) {
   min-height: 60vh;
@@ -542,7 +745,7 @@ html:not(.js) .scene:not(.hero, .join) {
 }
 
 @media (max-aspect-ratio: 90/100) {
-  .still .scene:not(.hero, .join) {
+  :is(.still, .flow) .scene:not(.hero, .join) {
     min-height: 100vh;
     min-height: 100svh;
     padding-block: 38svh 7vh;
