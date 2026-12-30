@@ -32,7 +32,7 @@ const en = {
     why: 'Almost no public station measures the air we breathe, and no one keeps a public record of when the power cuts or the water comes. Atrigrid is an open data grid that will. Its boxes need no electricity and no internet, so they keep working when the power cuts.',
     facts: [
       ['What it measures', 'Air comes first: fine dust, temperature and humidity.'],
-      ['What comes next', 'Electricity: when it cuts and when it comes back. Then water. Both are part of Atrigrid, on the same grid.'],
+      ['What comes next', 'Electricity, then water, both within Atrigrid. Not only when they come and go, but what state they are in, such as the voltage or how clean the water is. We are still working out how far this can go.'],
       ['Where it stands', 'The gateway is ready and the first three sensors are being built.'],
       ['What’s open', 'The hardware designs, the firmware, the server and the data, under AGPL‑3.0.'],
     ],
