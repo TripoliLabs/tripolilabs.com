@@ -29,9 +29,10 @@ const en = {
   atrigrid: {
     title: 'Atrigrid',
     mission: 'Its mission: give Tripoli the numbers it has been running without.',
-    why: 'Almost no public station measures the air we breathe, and no one keeps a public record of when the power cuts or the water comes. Atrigrid is an open data grid that will. Its boxes need no socket and no Wi‑Fi, so they keep working when the power cuts.',
+    why: 'Almost no public station measures the air we breathe, and no one keeps a public record of when the power cuts or the water comes. Atrigrid is an open data grid that will. Its boxes need no electricity and no internet, so they keep working when the power cuts.',
     facts: [
-      ['What it measures', 'Fine dust, temperature and humidity. Water, electricity and more are planned on the same grid.'],
+      ['What it measures', 'Air comes first: fine dust, temperature and humidity.'],
+      ['What comes next', 'Electricity: when it cuts and when it comes back. Then water. Both are part of Atrigrid, on the same grid.'],
       ['Where it stands', 'The gateway is ready and the first three sensors are being built.'],
       ['What’s open', 'The hardware designs, the firmware, the server and the data, under AGPL‑3.0.'],
     ],
@@ -40,7 +41,7 @@ const en = {
     alt: 'The Atrigrid sensor box taken apart: a wide solar panel, the lid that holds it, a teal rain skirt, the circuit board, the housing, and the dust sensor with its small door',
   },
   sea: {
-    title: 'The next project is open water.',
+    title: 'The next project could be yours.',
     body: 'Atrigrid is the first. More will follow, each with a mission of its own, and none of them has to be about sensors. If you know what Tripoli needs, start it with us.',
     action: 'Propose a project',
   },
@@ -69,7 +70,7 @@ const en = {
     credit: 'Map data',
     creditRest: 'contributors (ODbL), GlobalBuildingAtlas (CC BY‑NC), and UN OCHA for the city’s outline.',
   },
-  places: { mina: 'El Mina', tabbaneh: 'Bab al‑Tabbaneh', qobbeh: 'Qobbeh', samra: 'Abou Samra', beddaoui: 'Beddaoui', old: 'Old city' },
+  places: { mina: 'El Mina', maarad: 'Maarad', tabbaneh: 'Bab al‑Tabbaneh', qobbeh: 'Qobbeh', samra: 'Abou Samra', beddaoui: 'Beddaoui', old: 'Old city' },
   isles: { palm: 'Palm Island', sanani: 'Sanani', ramkine: 'Ramkine', bellane: 'Bellane' },
 };
 export type Copy = typeof en;
