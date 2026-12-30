@@ -7,12 +7,8 @@
  * Nothing is stored here. The link itself holds the address, signed. Resend keeps the list
  * and takes people off it when they leave. The key is the secret RESEND_API_KEY.
  */
-interface Env {
-  RESEND_API_KEY?: string;
-  /** Only for tests. */
-  RESEND_API?: string;
-}
-const SITE = 'https://eye.tripolilabs.com';
+import { address, answer, count, read, resend, SITE, Stop, type Env } from '../lib/eye.ts';
+
 const LIST = { en: 'Eye alerts, English', ar: 'Eye alerts, Arabic' };
 const DAYS = 2; // how long a link works
 /** More than this in an hour is not people, and would use up the day's 100 emails. */
@@ -31,16 +27,6 @@ const WORDS = {
     button: 'أؤكّد', other: 'إن لم تطلب هذا، فتجاهل الرسالة ولن نراسلك مجددًا.',
   },
 };
-
-class Stop extends Error {
-  code: string;
-  status: number;
-  constructor(code: 'address' | 'busy' | 'old' | 'failed', status: number) {
-    super(code);
-    this.code = code;
-    this.status = status;
-  }
-}
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const pack = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -68,70 +54,39 @@ const letter = (lang: Lang, link: string) => {
   return `<!doctype html><html lang="${lang}" dir="${way}"><body style="margin:0;background:#fff;color:#0c2231;font:17px/1.6 Arial,sans-serif"><div dir="${way}" style="max-width:600px;margin:0 auto;padding:24px 20px"><h1 style="font-size:26px;line-height:1.3;margin:0 0 12px">${w.title}</h1><p style="margin:0 0 24px">${w.text}</p><p style="margin:0 0 32px"><a href="${link}" style="display:inline-block;padding:12px 24px;border-radius:99px;background:#f08a2c;color:#0c2231;font-weight:bold;text-decoration:none">${w.button}</a></p><p style="font-size:14px;color:#405767;margin:0">${w.other}</p></div></body></html>`;
 };
 
-export async function onRequestPost({ request, env }: { request: Request; env: Env }) {
-  const headers = { 'Access-Control-Allow-Origin': SITE, 'Cache-Control': 'no-store' };
-  const key = env.RESEND_API_KEY;
-
-  async function resend(path: string, body?: unknown, method = body ? 'POST' : 'GET') {
-    const answer = await fetch((env.RESEND_API || 'https://api.resend.com') + path, {
-      method,
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'User-Agent': 'tripolilabs-website' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (answer.status === 429) throw new Stop('busy', 429);
-    if (!answer.ok) throw new Error(`Resend ${answer.status}: ${method} ${path.split('/')[1]} ${(await answer.text()).slice(0, 200)}`);
-    return answer.json() as Promise<any>;
-  }
-
-  try {
-    if (request.headers.get('Origin') !== SITE || !key) throw new Stop('failed', key ? 403 : 503);
-    const raw = await request.text();
-    if (raw.length > 2000) throw new Stop('failed', 413);
-    let data: Record<string, unknown>;
-    try {
-      data = Object(JSON.parse(raw));
-    } catch {
-      throw new Stop('failed', 400);
-    }
+export const onRequestPost = ({ request, env }: { request: Request; env: Env }) =>
+  answer(async () => {
+    const data = await read(request, env, 2000);
+    const ask = resend(env);
 
     if (typeof data.token === 'string') {
-      const [email, lang] = await open(key, data.token);
-      const lists = (await resend('/segments?limit=100')).data;
-      const { id } = lists.find((s: any) => s.name === LIST[lang]) ?? (await resend('/segments', { name: LIST[lang] }));
+      const [email, lang] = await open(env.RESEND_API_KEY!, data.token);
+      const lists = (await ask('/segments?limit=100')).data;
+      const { id } = lists.find((s: any) => s.name === LIST[lang]) ?? (await ask('/segments', { name: LIST[lang] }));
       const who = `/contacts/${encodeURIComponent(email)}`;
       // someone who left before may come back, and then the contact is already there
-      await resend('/contacts', { email, unsubscribed: false }).catch((e) => {
+      await ask('/contacts', { email, unsubscribed: false }).catch((e) => {
         if (e instanceof Stop) throw e;
       });
-      await resend(who, { unsubscribed: false }, 'PATCH');
-      await resend(`${who}/segments/${id}`, {});
-      return Response.json({ ok: true }, { headers });
+      await ask(who, { unsubscribed: false }, 'PATCH');
+      await ask(`${who}/segments/${id}`, {});
+      return;
     }
 
-    const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+    const email = address(data.email);
     const lang: Lang = data.lang === 'ar' ? 'ar' : 'en';
-    if (email.length > 254 || !/^[^\s@<>",;:\\()[\]]+@[^\s@<>",;:\\()[\]]+\.[a-z\d-]{2,}$/.test(email)) throw new Stop('address', 422);
     // a field that people don't see: whoever fills it in is a machine, and is told that all went well
-    if (data.website) return Response.json({ ok: true }, { headers });
+    if (data.website) return;
 
-    const sent = (await resend('/emails?limit=100')).data as { to: string[]; subject: string; created_at: string }[];
     // only these emails count, not the alerts themselves
-    const ours = sent.filter((m) => Object.values(WORDS).some((w) => w.subject === m.subject));
-    const since = (hours: number) => ours.filter((m) => Date.parse(m.created_at.replace(' ', 'T').replace(/\+00$/, 'Z')) > Date.now() - hours * 36e5);
+    const since = await count(ask, (subject) => Object.values(WORDS).some((w) => w.subject === subject));
     if (since(1).length >= MOST) throw new Stop('busy', 429);
     // nobody can fill someone else's inbox with these. The answer stays the same, so it tells nothing about who signed up.
-    if (since(24).filter((m) => m.to.includes(email)).length < 2) {
-      const w = WORDS[lang];
-      const link = `${SITE}/${lang === 'ar' ? 'ar/' : ''}?alerts=${await seal(key, email, lang)}#alerts`;
-      await resend('/emails', {
-        from: `${w.from} <alerts@send.tripolilabs.com>`, to: [email], reply_to: 'hello@tripolilabs.com', subject: w.subject,
-        html: letter(lang, link), text: `${w.title}\n\n${w.text}\n\n${link}\n\n${w.other}`,
-      });
-    }
-    return Response.json({ ok: true }, { headers });
-  } catch (e) {
-    if (!(e instanceof Stop)) console.error(e);
-    const stop = e instanceof Stop ? e : new Stop('failed', 502);
-    return Response.json({ error: stop.code }, { status: stop.status, headers });
-  }
-}
+    if (since(24).filter((m) => m.to.includes(email)).length >= 2) return;
+    const w = WORDS[lang];
+    const link = `${SITE}/${lang === 'ar' ? 'ar/' : ''}?alerts=${await seal(env.RESEND_API_KEY!, email, lang)}#alerts`;
+    await ask('/emails', {
+      from: `${w.from} <alerts@send.tripolilabs.com>`, to: [email], reply_to: 'hello@tripolilabs.com', subject: w.subject,
+      html: letter(lang, link), text: `${w.title}\n\n${w.text}\n\n${link}\n\n${w.other}`,
+    });
+  });

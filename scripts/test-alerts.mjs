@@ -1,7 +1,8 @@
-// Tests the sign-up for alerts against a stand-in for Resend, so that nobody gets an email.
+// Tests the forms of Eye in orbit (alerts, and helping to pay for a picture) against a stand-in for Resend, so that nobody gets an email.
 //   node scripts/test-alerts.mjs
 import { createServer } from 'node:http';
-import { onRequestPost } from '../functions/api/alerts.ts';
+import { onRequestPost as alerts } from '../functions/api/alerts.ts';
+import { onRequestPost as help } from '../functions/api/help.ts';
 
 let mails = [];
 let calls = [];
@@ -31,8 +32,8 @@ const RESEND_API = `http://127.0.0.1:${server.address().port}`;
 const error = console.error;
 console.error = () => {};
 
-const post = async (data, { origin = 'https://eye.tripolilabs.com', key = 'key' } = {}) => {
-  const answer = await onRequestPost({ env: { RESEND_API, RESEND_API_KEY: key }, request: new Request('https://tripolilabs.com/api/alerts', { method: 'POST', headers: { Origin: origin }, body: typeof data === 'string' ? data : JSON.stringify(data) }) });
+const post = async (data, { origin = 'https://eye.tripolilabs.com', key = 'key', to = alerts } = {}) => {
+  const answer = await to({ env: { RESEND_API, RESEND_API_KEY: key }, request: new Request('https://tripolilabs.com/api/alerts', { method: 'POST', headers: { Origin: origin }, body: typeof data === 'string' ? data : JSON.stringify(data) }) });
   return `${answer.status} ${(await answer.json()).error ?? 'ok'}`;
 };
 let bad = 0;
@@ -66,7 +67,18 @@ fill('Brown water in the sea: 9 hectares');
 is('a big alert does not block signing up', await post({ email: 'c@example.com' }), '200 ok');
 fill('Confirm your alerts');
 is('a flood is stopped', await post({ email: 'c@example.com' }), '429 busy');
+
+const offer = (data, more) => post(typeof data === 'string' ? data : { email: 'Eve@Example.com', text: 'I can pay for one.', ...data }, { to: help, ...more });
+mails = [];
+is('an offer to help reaches our inbox', [await offer({}), mails[0].to, mails[0].reply_to, mails[0].text.startsWith('I can pay for one.'), mails[0].html], ['200 ok', ['hello@tripolilabs.com'], 'eve@example.com', true, undefined]);
+is('an offer needs an address and some words', [await offer({ email: 'x' }), await offer({ text: '  ' }), await offer({ text: 5 }), mails.length], ['422 address', '422 failed', '422 failed', 1]);
+is('an offer from another website, or a machine, goes nowhere', [await offer({}, { origin: 'https://evil.example' }), await offer({ website: 'x' }), await offer('x'.repeat(9001)), mails.length], ['403 failed', '200 ok', '413 failed', 1]);
+is('a long offer is cut', [await offer({ text: 'ب'.repeat(4000) }), mails[0].text.split('\n')[0].length], ['200 ok', 3000]);
+fill('Help pay for a sharper picture');
+is('a flood of offers is stopped', await offer({}), '429 busy');
+is('and does not block signing up', await post({ email: 'f@example.com' }), '200 ok');
 down = true;
+is('says so when an offer cannot be sent', await offer({}), '502 failed');
 is('says so when the service is down', await post({ email: 'd@example.com' }), '502 failed');
 server.close();
 console.error = error;
