@@ -55,10 +55,10 @@ const ar: Copy = {
   },
   join: {
     title: 'تعال نبنِها معاً.',
-    body: 'ليس عليك أن تكتب الشيفرة. نحتاج أيضاً إلى أصحاب الأفكار والمبادرات، وإلى من يلحم الدارات أو يصمّم أو يعيرنا سطح مبناه.',
+    body: 'ليس عليك أن تكتب الشيفرة. نحتاج أيضاً إلى أصحاب الأفكار والمبادرات، وإلى من يلحم الدارات أو يصمّم أو يعيرنا مكاناً على سطحه أو شرفته.',
     ways: [
       ['اختر مهمّة مفتوحة', 'https://github.com/TripoliLabs/atrigrid/issues'],
-      ['اسأل سؤالاً أو اعرض سطح مبناك', 'https://github.com/TripoliLabs/atrigrid/issues/new/choose'],
+      ['اسأل سؤالاً أو اعرض مكاناً', 'https://github.com/TripoliLabs/atrigrid/issues/new/choose'],
       ['اقترح مشروعاً', 'https://github.com/TripoliLabs/tripolilabs.com/issues/new?template=project.yml'],
     ],
     github: 'TripoliLabs على GitHub',
