@@ -25,6 +25,7 @@ const issues = {
 };
 const board = [];
 let down = false;
+let stumble = 0;
 createServer(async (req, res) => {
   let body = '';
   for await (const part of req) body += part;
@@ -32,7 +33,7 @@ createServer(async (req, res) => {
   const say = (data, status = 200) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(data));
   const { pathname: path } = new URL(req.url, 'http://x');
   const token = req.headers.authorization?.slice(7);
-  if (down) return say({}, 500);
+  if (down || (req.method === 'POST' && path.endsWith('/issues') && stumble-- > 0)) return say({}, 500);
   if (path === '/orgs/TripoliLabs/installation' || path === '/app/installations/5/access_tokens') {
     const [head, claim, sign] = token.split('.');
     if (!createVerify('RSA-SHA256').update(`${head}.${claim}`).verify(keys.publicKey, sign, 'base64url')) return say({}, 401);
@@ -120,6 +121,10 @@ for (const at of ['inbox/1', 'inbox/2', 'INBOX/1', '../inbox/1', 'community/../i
   r = await read(`/api/thread?at=${at.includes('%') ? at : encodeURIComponent(at)}`);
   check(`not shown: "${at}"`, r.status === 404 && !r.text.includes('SECRET'), r);
 }
+stumble = 1;
+r = await send({ kind: 'ask', title: 'After a stumble' });
+check('GitHub stumbles once: the message still arrives', last('community').title === 'After a stumble' && r.to, r);
+stumble = 0;
 down = true;
 r = await send({ kind: 'ask', title: 'x' });
 check('GitHub is down: the sender is told', r.error === 'failed' && r.status === 502, r);

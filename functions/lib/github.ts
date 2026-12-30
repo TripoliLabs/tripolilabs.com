@@ -31,7 +31,19 @@ let kept: { token: string; until: number } | undefined;
 export function github(env: Env) {
   const api = env.GITHUB_API || 'https://api.github.com';
 
-  async function call(token: string, path: string, body?: unknown, method = body ? 'POST' : 'GET') {
+  /** Tries once more after a short wait when GitHub stumbles: losing a message is worse than having it twice. */
+  async function call(token: string, path: string, body?: unknown) {
+    try {
+      return await once(token, path, body);
+    } catch (e) {
+      if (e instanceof Failed && e.status < 500 && ![403, 409, 429].includes(e.status)) throw e;
+      console.warn('again', e);
+      await new Promise((done) => setTimeout(done, 1200));
+      return once(token, path, body);
+    }
+  }
+
+  async function once(token: string, path: string, body?: unknown, method = body ? 'POST' : 'GET') {
     const answer = await fetch(api + path, {
       method,
       headers: {
