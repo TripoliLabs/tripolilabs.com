@@ -8,6 +8,7 @@ import { createPrivateKey, createSign, randomBytes } from 'node:crypto';
 const ORG = 'TripoliLabs';
 const API = process.env.GITHUB_API || 'https://api.github.com';
 const PORT = 4340;
+const BOARD = 2; // as in functions/lib/github.ts
 const state = randomBytes(16).toString('hex');
 let app, secret, done;
 
@@ -45,11 +46,11 @@ async function verify() {
   const names = repositories.map((r) => r.name).sort().join(', ');
   if (names !== 'community, inbox') return `It can reach: ${names || 'nothing'}. It should be exactly community and inbox.`;
   const ask = (query, variables) => call(token, '/graphql', { query, variables });
-  const org = (await ask(`{organization(login:"${ORG}"){id projectV2(number:1){title}}}`)).data?.organization;
+  const org = (await ask(`{organization(login:"${ORG}"){id projectV2(number:${BOARD}){title}}}`)).data?.organization;
   if (org?.projectV2) return done = `Connected. Messages will go on the board “${org.projectV2.title}”.`;
   const made = await ask('mutation($o:ID!){createProjectV2(input:{ownerId:$o,title:"TripoliLabs"}){projectV2{number url}}}', { o: org?.id });
   const board = made.data?.createProjectV2?.projectV2;
-  return done = board ? `Connected. The board is ${board.url}${board.number === 1 ? '' : `. Set BOARD to ${board.number} in functions/lib/github.ts.`}`
+  return done = board ? `Connected. The board is ${board.url}${board.number === BOARD ? '' : `. Set BOARD to ${board.number} in functions/lib/github.ts.`}`
     : `Connected, but the board could not be made (${made.errors?.[0]?.message}). Make it on github.com/orgs/${ORG}/projects.`;
 }
 

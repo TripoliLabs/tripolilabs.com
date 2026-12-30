@@ -13,8 +13,8 @@ export const ORG = 'TripoliLabs';
 export const COMMUNITY = 'community';
 /** Private: contact details, and offers of a spot or of help. */
 export const INBOX = 'inbox';
-/** The board of the organisation, github.com/orgs/TripoliLabs/projects/1 */
-export const BOARD = 1;
+/** The board of the organisation, github.com/orgs/TripoliLabs/projects/2 */
+export const BOARD = 2;
 
 export class Failed extends Error {
   constructor(public status: number, what: string) {
