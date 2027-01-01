@@ -92,6 +92,7 @@ const places = [
         <a class="wide" href="#projects">{t.nav.projects}</a>
         <a class="wide" href="#about">{t.nav.about}</a>
         <a class="wide" href="#join">{t.nav.join}</a>
+        <a class="wide" href={ORG}>GitHub</a>
         <a href={other} lang={t.other.lang} hreflang={t.other.lang} aria-label={t.other.name}>{t.other.label}</a>
         <button id="motion" type="button">
           {(['off', 'on'] as const).map((state) => (
@@ -212,7 +213,10 @@ const places = [
 
       <section class="about" id="about" data-cover>
         <h2>{t.about.mission}</h2>
-        <p class="who">{t.about.who}</p>
+        <div class="who">
+          <p>{t.about.who}</p>
+          <p class="actions"><a class="button" href={ORG}>{t.join.github}</a></p>
+        </div>
         <dl>
           {t.about.rules.map(([name, text]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}
         </dl>
