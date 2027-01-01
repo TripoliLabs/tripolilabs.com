@@ -443,6 +443,16 @@ dd {
 .about .who {
   max-width: 22em;
 }
+.about .actions {
+  margin-block-start: 2.25rem;
+}
+.about .button {
+  background: var(--paper);
+  color: var(--ink);
+}
+.about .button:hover {
+  box-shadow: 0 0 0 0.35em color-mix(in srgb, var(--paper) 22%, transparent);
+}
 .about dl {
   margin: 0;
 }
